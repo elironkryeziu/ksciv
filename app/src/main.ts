@@ -48,7 +48,7 @@ async function main(): Promise<void> {
   let glDprHigh = 1;
   // Dynamic resolution: while the map moves, the (GPU-heavy) terrain renders at 1x; 200 ms after it
   // stops, it re-renders at full sharpness. Text and icons are on the overlay and stay crisp.
-  const GL_DPR_MOVING = 1;
+  const GL_DPR_MOVING = 0.85;
   let movingUntil = 0;
   const sizeGL = () => {
     glCanvas.width = Math.round(cam.width * glDpr);

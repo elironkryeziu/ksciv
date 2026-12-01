@@ -122,6 +122,66 @@ vec4 trees(vec2 wp, float density, float conifer, float cellM, out float shadow)
   return best;
 }
 
+// ---- hills: scattered rounded mounds (upper half-ellipses) lit from the upper left ----
+vec4 mounds(vec2 wp, float density, vec3 ground, out float shadow) {
+  float cellM = 480.0;
+  vec2 ci = floor(wp / cellM - 0.5);
+  vec4 best = vec4(0.0); float bestY = 1e9; shadow = 0.0;
+  for (int dy = 0; dy <= 1; dy++) for (int dx = 0; dx <= 1; dx++) {
+    vec2 c = ci + vec2(float(dx), float(dy));
+    if (hash(c * 1.9 + 5.0) > density) continue;
+    vec2 b = (c + 0.5 + (vec2(hash(c + 1.3), hash(c + 8.1)) - 0.5) * 0.55) * cellM;   // base centre
+    float w = cellM * (0.34 + 0.14 * hash(c + 2.2)), h = w * (0.5 + 0.2 * hash(c + 6.6));
+    vec2 q = (wp - b) / vec2(w, h);
+    // shadow on the ground, lower right
+    vec2 sq = (wp - b - vec2(0.25 * w, -0.05 * h)) / vec2(1.05 * w, 0.32 * h);
+    shadow = max(shadow, (1.0 - smoothstep(0.55, 1.0, length(sq))) * 0.28);
+    float l = length(q);
+    if (q.y >= 0.0 && l < 1.0 && b.y < bestY) {
+      float lit = clamp(0.55 - q.x * 0.55 + q.y * 0.35, 0.0, 1.0);
+      vec3 c0 = mix(ground * 0.7, ground * 1.32 + 0.05, lit);
+      c0 = mix(c0 * 0.45, c0, smoothstep(1.0, 0.9, l));                 // outline
+      c0 = mix(c0 * 0.8, c0, smoothstep(0.0, 0.05, q.y));               // dark base line
+      bestY = b.y; best = vec4(c0, 1.0);
+    }
+  }
+  return best;
+}
+
+// ---- mountains: clusters of overlapping peaks with lit/shaded faces, outline and snow ----
+vec4 peaks(vec2 wp, float density, float snowFrom) {
+  float cellM = 520.0;
+  vec2 ci = floor(wp / cellM - 0.5);
+  vec4 best = vec4(0.0); float bestY = 1e9;
+  // a peak rises up to ~1.6 cells above its base, so look up to 2 cells down
+  for (int dy = -2; dy <= 1; dy++) for (int dx = 0; dx <= 1; dx++) {
+    vec2 c = ci + vec2(float(dx), float(dy));
+    if (hash(c * 2.3 + 1.0) > density) continue;
+    vec2 b = (c + 0.5 + (vec2(hash(c + 4.4), hash(c + 9.9)) - 0.5) * 0.45) * cellM;  // base centre
+    float hw = cellM * (0.46 + 0.2 * hash(c + 3.3));      // half base width
+    float ht = cellM * (0.78 + 0.4 * hash(c + 7.2));      // height
+    float apexX = b.x + (hash(c + 5.5) - 0.5) * hw * 0.4;
+    float t = (wp.y - b.y) / ht;                           // 0 at base, 1 at apex
+    if (t < 0.0 || t > 1.0 || b.y >= bestY) continue;
+    float cx = mix(b.x, apexX, t);
+    float halfW = hw * (1.0 - t);
+    float dx2 = wp.x - cx;
+    if (abs(dx2) > halfW) continue;
+    bool left = dx2 < 0.0;
+    vec3 rock = left ? vec3(0.66, 0.60, 0.52) : vec3(0.42, 0.38, 0.33);
+    rock *= 0.92 + 0.08 * hash(c + 12.0);
+    // snow cap with a jagged lower edge
+    float jag = 0.06 * sin(wp.x / ht * 40.0 + hash(c) * 6.0);
+    if (t > snowFrom + jag) rock = left ? vec3(0.97, 0.98, 1.0) : vec3(0.76, 0.81, 0.89);
+    // outline on the sides and a ridge line down the middle
+    float edge = (halfW - abs(dx2)) / ht;
+    rock = mix(vec3(0.20, 0.17, 0.14), rock, smoothstep(0.0, 0.035, edge));
+    rock = mix(rock * 0.85, rock, smoothstep(0.0, 0.02, abs(dx2) / ht));
+    bestY = b.y; best = vec4(rock, 1.0);
+  }
+  return best;
+}
+
 void main() {
   float base = vTerrain.x, relief = vTerrain.y, forest = vTerrain.z, built = vTerrain.w;
   float elev = vExtra.x, seed = vExtra.y;
@@ -157,45 +217,33 @@ void main() {
       float stroke = step(abs(gf.y + gf.x * 0.6 - (hash(gc) - 0.5) * 0.3), 0.045) * step(abs(gf.x), 0.3) * step(0.55, hash(gc + 4.0));
       if (base < 0.5) det *= 1.0 - stroke * 0.12;
     }
-    // hills: soft mounds lit from the north-west
-    if (relief > 0.5 && relief < 1.5) {
-      vec2 light = normalize(vec2(-0.6, 0.8));
-      float sh = 0.0;
-      for (int i = 0; i < 3; i++) {
-        float fi = float(i);
-        vec2 m = vec2(-0.42 + 0.42 * fi + (hash(vec2(seed, fi)) - 0.5) * 0.2, -0.15 + 0.25 * mod(fi, 2.0));
-        vec2 d = (p - m) / vec2(0.36, 0.22);
-        float h = exp(-dot(d, d));
-        sh += dot(-2.0 * d * h / vec2(0.36, 0.22), light) * 0.07;
-      }
-      det *= 1.0 + clamp(sh, -0.35, 0.35);
+    // relief features first (mountain peaks or hill mounds); trees are only computed where no
+    // peak/mound covers the pixel, which saves most of the work in hilly and mountainous hexes
+    vec4 top = vec4(0.0);
+    float msh = 0.0;
+    if (relief > 1.5 && base < 3.5) {
+      det = mix(det, vec3(0.52, 0.50, 0.42), 0.5);        // rocky ground between the peaks
+      float snowFrom = elev > 2000.0 ? 0.42 : elev > 1700.0 ? 0.55 : elev > 1400.0 ? 0.7 : 1.5;
+      top = peaks(vWorld, 0.72, snowFrom);
+    } else if (relief > 0.5 && base < 3.5) {
+      vec3 tone = forest > 0.5 ? vec3(0.34, 0.50, 0.22)
+                : mix(vec3(0.55, 0.64, 0.31), vec3(0.74, 0.67, 0.38), clamp(cropF * 1.4 + (base > 0.5 && base < 1.5 ? 0.6 : 0.0), 0.0, 1.0));
+      tone *= 0.94 + 0.12 * n;
+      top = mounds(vWorld, forest > 0.5 ? 0.5 : 0.62, tone, msh);
     }
-    // trees: dense in forest hexes, scattered elsewhere in proportion to tree cover; conifers up high
-    if (base < 3.5) {
+    if (top.a > 0.5) {
+      det = top.rgb;
+    } else if (base < 3.5) {
+      det *= 1.0 - msh;
+      // trees: dense in forest hexes, scattered elsewhere in proportion to tree cover; conifers up high
       float conifer = smoothstep(900.0, 1500.0, elev);
       float density = forest > 0.5 ? 0.5 + 0.45 * treeF : (treeF > 0.08 ? treeF * 0.55 : 0.0);
+      if (relief > 0.5 && relief < 1.5) density *= 0.65;     // hills: leave room for the mounds
       if (density > 0.0) {
         float shadow;
         vec4 tr_ = trees(vWorld, density, conifer, forest > 0.5 ? 360.0 : 420.0, shadow);
         det *= 1.0 - shadow;
-        if (tr_.a > 0.5 && (relief < 1.5 || p.y < -0.42)) det = tr_.rgb;
-      }
-    }
-    // mountains: peaks drawn over everything
-    if (relief > 1.5) {
-      for (int i = 0; i < 3; i++) {
-        float fi = float(i);
-        float mx = -0.38 + 0.38 * fi + (hash(vec2(seed, fi + 7.0)) - 0.5) * 0.15;
-        float my = -0.45 + 0.12 * mod(fi + 1.0, 2.0);
-        float ht = 0.65 + 0.35 * hash(vec2(seed, fi + 3.0)) - 0.2 * abs(fi - 1.0);
-        float t = (p.y - my) / ht;
-        float half_ = 0.36 * (1.0 - t);
-        if (t >= 0.0 && t <= 1.0 && abs(p.x - mx) <= half_) {
-          vec3 rock = p.x < mx ? vec3(0.62, 0.57, 0.50) : vec3(0.40, 0.36, 0.32);
-          float snowLine = elev > 2000.0 ? 0.45 : (elev > 1600.0 ? 0.65 : 1.1);
-          if (t > snowLine) rock = p.x < mx ? vec3(0.96, 0.97, 1.0) : vec3(0.78, 0.82, 0.90);
-          det = rock;
-        }
+        if (tr_.a > 0.5) det = tr_.rgb;
       }
     }
   }
