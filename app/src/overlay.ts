@@ -21,6 +21,7 @@ export class Overlay {
   private country: Path2D;
   private hexPath: Path2D;
   readonly cities: CityLayer;
+  muniLens = false;
 
   private canvas: HTMLCanvasElement;
   private world: World;
@@ -57,11 +58,17 @@ export class Overlay {
     ctx.lineWidth = Math.min(Math.max(1.2 * dpr, 70 * z), 5 * dpr) * px;
     ctx.stroke(this.rivers);
 
-    ctx.setLineDash([6 * dpr * px, 4 * dpr * px]);
-    ctx.strokeStyle = "rgba(255,248,220,0.45)";
-    ctx.lineWidth = 1 * dpr * px;
-    ctx.stroke(this.munis);
-    ctx.setLineDash([]);
+    if (this.muniLens) {
+      ctx.strokeStyle = "rgba(20,20,20,0.75)";
+      ctx.lineWidth = 1.6 * dpr * px;
+      ctx.stroke(this.munis);
+    } else {
+      ctx.setLineDash([6 * dpr * px, 4 * dpr * px]);
+      ctx.strokeStyle = "rgba(255,248,220,0.45)";
+      ctx.lineWidth = 1 * dpr * px;
+      ctx.stroke(this.munis);
+      ctx.setLineDash([]);
+    }
 
     ctx.strokeStyle = "rgba(20,15,5,0.65)";
     ctx.lineWidth = 5 * dpr * px;

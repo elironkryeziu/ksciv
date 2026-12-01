@@ -44,3 +44,43 @@ canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block;
 .tip-sr { color: #9fb0c6; font-size: 12px; font-weight: normal; margin-left: 4px; }
 .tip .est { font-size: 10px; color: #c9a85a; border: 1px solid #6b5a2c; border-radius: 3px; padding: 0 3px; margin-left: 3px; }
 .tip .warn { color: #f0b04a; font-weight: bold; cursor: help; }
+
+/* lens panel */
+.lens-panel {
+  position: fixed; top: 56px; left: 12px; width: 212px; max-height: calc(100vh - 70px); overflow-y: auto;
+  padding: 8px; background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.45); font-size: 12.5px;
+}
+.lens-panel.collapsed > :not(.panel-title) { display: none; }
+.panel-title { color: var(--gold); font-weight: bold; letter-spacing: 1px; margin-bottom: 4px; display: flex; justify-content: space-between; }
+.kbd { font-size: 10px; color: var(--muted); border: 1px solid #555; border-radius: 3px; padding: 0 4px; }
+.lens-group { margin: 7px 0 2px; color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 1px; }
+.lens-btn {
+  display: flex; align-items: center; gap: 7px; width: 100%; padding: 4px 6px; margin: 1px 0; text-align: left;
+  color: var(--text); background: transparent; border: 1px solid transparent; border-radius: 4px; cursor: pointer; font: inherit;
+}
+.lens-btn:hover { background: rgba(233,196,92,.08); border-color: rgba(233,196,92,.25); }
+.lens-btn.on { background: rgba(233,196,92,.18); border-color: var(--gold); }
+.lens-btn .sw { width: 22px; height: 8px; border-radius: 2px; flex: none; }
+.lens-btn .lvl { margin-left: auto; font-size: 9.5px; color: var(--muted); }
+
+.legend {
+  position: fixed; left: 236px; bottom: 14px; width: 330px; padding: 10px 12px;
+  background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 6px; font-size: 12px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.45);
+}
+.legend-title { color: var(--gold); font-weight: bold; font-size: 14px; margin-bottom: 6px; }
+.legend .ramp { height: 12px; border-radius: 3px; }
+.legend .ticks { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.legend .unit { font-size: 11px; color: var(--muted); margin: 2px 0 6px; }
+.legend .cat, .legend .miss { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
+.legend .cat b { margin-left: auto; color: var(--muted); font-weight: normal; }
+.chip { width: 16px; height: 11px; border-radius: 2px; flex: none; border: 1px solid rgba(255,255,255,.25); }
+.chip.hatch { background: repeating-linear-gradient(135deg, #2a2a2a 0 3px, #6b6b6b 3px 6px) !important; }
+.chip.hatch.light { background: repeating-linear-gradient(135deg, #b8922f 0 3px, #3a3020 3px 6px) !important; }
+.chip.dim { background: #3a3d33; }
+.legend .note { margin-top: 6px; color: #d9c58c; font-size: 11px; }
+.legend .src { margin-top: 6px; color: #8f8670; font-size: 10.5px; }
+.legend .grp { display: block; margin-bottom: 6px; color: var(--muted); }
+.legend select { margin-left: 6px; background: #1d2630; color: var(--text); border: 1px solid #555; border-radius: 3px; }
+.tip-lens { display: flex; justify-content: space-between; gap: 12px; margin: 4px 0 2px; padding: 3px 6px; background: rgba(233,196,92,.12); border-radius: 3px; }

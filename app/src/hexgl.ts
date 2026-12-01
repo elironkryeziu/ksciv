@@ -9,18 +9,20 @@ layout(location=0) in vec2 aLocal;      // unit hexagon corner (circumradius 1)
 layout(location=1) in vec2 aCenter;     // world metres
 layout(location=2) in vec4 aTerrain;    // base, relief, forest, built fraction
 layout(location=3) in vec2 aExtra;      // elevation (m), random seed
+layout(location=4) in vec4 aLens;       // lens colour rgb + flag (0 none, 1 value, 2 missing, 3 low coverage)
 uniform vec2 uCam; uniform float uZoom; uniform vec2 uView; uniform float uSize;
-out vec2 vLocal; flat out vec4 vTerrain; flat out vec2 vExtra; out vec2 vWorld;
+out vec2 vLocal; flat out vec4 vTerrain; flat out vec2 vExtra; out vec2 vWorld; flat out vec4 vLens;
 void main() {
   vec2 w = aCenter + aLocal * uSize;
   vec2 s = (w - uCam) * uZoom;              // CSS px from centre, y up
   gl_Position = vec4(s / (uView * 0.5), 0.0, 1.0);
-  vLocal = aLocal; vTerrain = aTerrain; vExtra = aExtra; vWorld = w;
+  vLocal = aLocal; vTerrain = aTerrain; vExtra = aExtra; vWorld = w; vLens = aLens;
 }`;
 
 const FS = `#version 300 es
 precision highp float;
-in vec2 vLocal; flat in vec4 vTerrain; flat in vec2 vExtra; in vec2 vWorld;
+in vec2 vLocal; flat in vec4 vTerrain; flat in vec2 vExtra; in vec2 vWorld; flat in vec4 vLens;
+uniform float uLensOn;   // 1 when a lens is active
 uniform float uDetail;   // 0 at country zoom (flat colours) -> 1 at city zoom (full art)
 uniform float uHexPx;    // hex width in device pixels
 out vec4 outColor;
@@ -127,6 +129,17 @@ void main() {
     }
   }
 
+  if (uLensOn > 0.5) {
+    float grey = dot(col, vec3(0.299, 0.587, 0.114));
+    vec3 muted = mix(vec3(grey), col, 0.25) * 0.8;
+    float flag = vLens.a;
+    float stripe = step(0.5, fract((gl_FragCoord.x + gl_FragCoord.y) / 9.0));
+    if (flag < 0.5) col = muted * 0.75;                                   // nothing here
+    else if (flag < 1.5) col = mix(muted, vLens.rgb, 0.85);               // value
+    else if (flag < 2.5) col = mix(vec3(0.16), vec3(0.42), stripe);       // missing: hatched
+    else col = mix(mix(muted, vLens.rgb, 0.85), vec3(0.15), stripe * 0.35); // low coverage: light hatch
+  }
+
   // edge: thin dark outline once hexes are large enough to see it
   float d = hexD(p);
   float px = 2.0 / max(uHexPx, 1.0);
@@ -149,6 +162,8 @@ export class HexRenderer {
   private vao: WebGLVertexArrayObject;
   private count: number;
   private u: Record<string, WebGLUniformLocation | null> = {};
+  private lensBuf!: WebGLBuffer;
+  private lensOn = false;
 
   private canvas: HTMLCanvasElement;
   private world: World;
@@ -165,7 +180,7 @@ export class HexRenderer {
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) ?? "link error");
     this.prog = prog;
-    for (const n of ["uCam", "uZoom", "uView", "uSize", "uDetail", "uHexPx"]) this.u[n] = gl.getUniformLocation(prog, n);
+    for (const n of ["uCam", "uZoom", "uView", "uSize", "uDetail", "uHexPx", "uLensOn"]) this.u[n] = gl.getUniformLocation(prog, n);
 
     const h = world.hex;
     this.count = h.count;
@@ -199,7 +214,22 @@ export class HexRenderer {
     buf(centers, 1, 2, 1);
     buf(terrain, 2, 4, 1);
     buf(extra, 3, 2, 1);
+    this.lensBuf = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.lensBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(h.count * 4), gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(4);
+    gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 0, 0);
+    gl.vertexAttribDivisor(4, 1);
     gl.bindVertexArray(null);
+  }
+
+  /** Upload lens colours (rgba per hex) or turn the lens off with null. */
+  setLens(colors: Float32Array | null): void {
+    this.lensOn = colors !== null;
+    if (!colors) return;
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.lensBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, colors);
   }
 
   draw(cam: Camera, dpr: number): void {
@@ -215,6 +245,7 @@ export class HexRenderer {
     gl.uniform1f(this.u.uSize, this.world.size);
     gl.uniform1f(this.u.uDetail, Math.min(1, Math.max(0, (hexPx - 22) / 28)));
     gl.uniform1f(this.u.uHexPx, hexPx);
+    gl.uniform1f(this.u.uLensOn, this.lensOn ? 1 : 0);
     gl.bindVertexArray(this.vao);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 18, this.count);
     gl.bindVertexArray(null);

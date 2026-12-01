@@ -20,6 +20,11 @@ used. The plan with every dataset surveyed is in `docs/PHASE0_PLAN.md`.
 | World Bank WDI `NY.GDP.MKTP.CN` | World Bank | 2024 | CC BY 4.0 | cross-check of GDP (€10,350,370,000) | – |
 | ERO Annual Report 2025, Table 6.5 "Generating capacities" (p. 92) | Energy Regulatory Office (ero-ks.org) | 2025 | public document | 48 generating units: installed and net MW, year. Transcribed in `pipeline/curated/ero_2025_units.csv` | `s07_economy.py` |
 | Harmonized DMSP/VIIRS night-time lights, `Harmonized_DN_NTL_2024_simVIIRS.tif` | Li, Zhou, Zhao & Zhao, figshare 10.6084/m9.figshare.9828827.v10 | 2024 | CC BY 4.0 | gold model (spatial weight for services/industry) | `s07_economy.py` |
+| CHELSA V2.1 climatologies bio1, bio12 | Karger et al., WSL / EnviDat (doi 10.16904/envidat.228) | 1981–2010 | opendata.swiss open terms (attribution recommended) | temperature and precipitation lenses | `s09_context.py` |
+| JRC CEMS-GloFAS river flood hazard maps v2.1.2, RP100 depth, tile ID134_N50_E20 | European Commission JRC | 2026 release | JRC open data (to confirm) | flood lens. On 2026-12-01 the JRC server returned "500 Proxy Error", so the identical file came from the Source Cooperative mirror `nlebovits/jrc-glofas` | `s09_context.py` |
+| GEM Global Seismic Hazard Map v2023.1, PGA 475-yr on rock | Global Earthquake Model Foundation (zenodo 8409647) | 2023 | **CC BY-NC-SA 4.0** (non-commercial) | earthquake lens | `s09_context.py` |
+| Wikidata heritage designations (P1435) with coordinates in Kosovo | Wikidata contributors | live query, Dec 2026 | CC0 | heritage lens, UNESCO components. Designations shown as recorded | `s09_context.py` |
+| OpenStreetMap protected areas, railways and roads | © OpenStreetMap contributors | Dec 2026 | ODbL 1.0 | protected areas lens (WDPA has no Kosovo download), transport lens | `s09_context.py` |
 
 ## Method notes
 
@@ -41,6 +46,10 @@ used. The plan with every dataset surveyed is in `docs/PHASE0_PLAN.md`.
 - **Power plants:** 25 of 48 ERO units (93% of net MW) were located from OSM features, uniquely named settlements, or the
   municipality named in the unit's name. The other 23 are listed as unlocated, and none were placed by guesswork.
 
+- **Lenses:** 17 lenses. The min / max / missing summary is in `docs/lens_summary.md`, written by `s10_lenses.py`.
+  Missing values are hatched and never filled in. Hexes with nothing to show (no plant, mine, road and so on) are dimmed.
+
 ## Licence consequences
 
 - Data derived from OpenStreetMap (`public/data/*.json`) is © OpenStreetMap contributors, ODbL 1.0.
+- The GEM seismic layer is CC BY-NC-SA 4.0, so the published site must stay non-commercial or drop the earthquake lens.

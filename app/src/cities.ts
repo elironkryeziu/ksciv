@@ -67,6 +67,19 @@ export function placeDistricts(w: World): PlacedDistrict[] {
 }
 
 interface Rect { x: number; y: number; w: number; h: number }
+
+// measureText is slow enough to show up in profiles when ~50 banners are laid out per frame
+const widthCache = new Map<string, number>();
+function textWidth(ctx: CanvasRenderingContext2D, font: string, text: string): number {
+  const k = font + "|" + text;
+  let v = widthCache.get(k);
+  if (v === undefined) {
+    ctx.font = font;
+    v = ctx.measureText(text).width;
+    widthCache.set(k, v);
+  }
+  return v;
+}
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 export class CityLayer {
@@ -228,12 +241,10 @@ export class CityLayer {
   private cityBanner(ctx: CanvasRenderingContext2D, x: number, y: number, c: World["cities"][0], hexCss: number, measureOnly: boolean): Rect {
     const big = hexCss >= 22;
     const fs = big ? 13 : 11;
-    ctx.font = `bold ${fs}px "Trebuchet MS", sans-serif`;
     const name = c.name;
-    const tw = ctx.measureText(name).width;
+    const tw = textWidth(ctx, `bold ${fs}px "Trebuchet MS", sans-serif`, name);
     const showSr = hexCss >= 40;
-    ctx.font = `${fs - 3}px "Trebuchet MS", sans-serif`;
-    const srw = showSr ? ctx.measureText(c.nameSrLatn).width : 0;
+    const srw = showSr ? textWidth(ctx, `${fs - 3}px "Trebuchet MS", sans-serif`, c.nameSrLatn) : 0;
     const pop = fmtPop(c.pop) + (c.askEstimate ? "*" : "");
     const pw = Math.max(fs * 1.9, pop.length * fs * 0.62 + 6);
     const h = showSr ? fs * 2.5 : fs * 1.75;
@@ -278,9 +289,9 @@ export class CityLayer {
   }
 
   private townBanner(ctx: CanvasRenderingContext2D, x: number, y: number, t: { name: string; pop: number }, measureOnly: boolean): Rect {
-    ctx.font = `10px "Trebuchet MS", sans-serif`;
     const text = `${t.name} · ${fmtPop(t.pop)}`;
-    const w = ctx.measureText(text).width + 10, h = 15;
+    const w = textWidth(ctx, `10px "Trebuchet MS", sans-serif`, text) + 10, h = 15;
+    ctx.font = `10px "Trebuchet MS", sans-serif`;
     const rect = { x: x - w / 2, y: y - h / 2, w, h };
     if (measureOnly) return rect;
     ctx.beginPath();

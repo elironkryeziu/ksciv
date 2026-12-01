@@ -18,6 +18,14 @@ FILES = {
 }
 # Harmonised DMSP/VIIRS night lights 2024 (Li et al., figshare 9828827 v10, CC BY 4.0)
 FILES["nightlights/Harmonized_DN_NTL_2024_simVIIRS.tif"] = "https://ndownloader.figshare.com/files/57065306"
+# JRC CEMS-GloFAS river flood hazard v2.1.2, 100-year depth, tile ID134_N50_E20 (40-50N, 20-30E).
+# The JRC server (jeodpp.jrc.ec.europa.eu) returned "500 Proxy Error" on 2026-12-01, so the identical file
+# is taken from the Source Cooperative mirror nlebovits/jrc-glofas (listed in its all_urls.txt).
+FILES["flood/ID134_N50_E20_RP100_depth.tif"] = \
+    "https://data.source.coop/nlebovits/jrc-glofas/depth-rp100/ID134_N50_E20/ID134_N50_E20_RP100_depth.tif"
+# GEM Global Seismic Hazard Map v2023.1, PGA 475-yr on rock (zenodo 8409647, CC BY-NC-SA 4.0)
+FILES["seismic/GEM-GSHM_PGA-475y-rock_v2023.zip"] = \
+    "https://zenodo.org/records/8409647/files/GEM-GSHM_PGA-475y-rock_v2023.zip?download=1"
 # Copernicus DEM GLO-30 (1 deg tiles)
 for lat in (41, 42, 43):
     for lon in ("020", "021"):

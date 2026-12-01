@@ -3,6 +3,8 @@ import { Camera } from "./camera";
 import { fmtEur, fmtPop, hexAt, loadWorld, type World } from "./data";
 import { HexRenderer } from "./hexgl";
 import { Overlay } from "./overlay";
+import { fmtValue, type Lens } from "./lenses";
+import { mountLensUI } from "./lensui";
 
 const BASE_LABEL = ["Grassland", "Plains (cropland)", "Marsh", "Rocky", "Lake"];
 const RELIEF_LABEL = ["", "Hills", "Mountains"];
@@ -25,6 +27,12 @@ async function main(): Promise<void> {
   const cam = new Camera();
   const hexR = new HexRenderer(glCanvas, world);
   const overlay = new Overlay(ovCanvas, world);
+  const lenses = await (await fetch(`${import.meta.env.BASE_URL}data/lenses.json`)).json() as Lens[];
+  const lensState = mountLensUI(world, lenses, (colors, st) => {
+    hexR.setLens(colors);
+    overlay.muniLens = st.lens?.level === "muni";
+    dirty = true;
+  });
   let dpr = 1;
   let hover = -1;
   let dirty = true;
@@ -121,8 +129,13 @@ async function main(): Promise<void> {
     const m = world.munis[h.muni[i]];
     const sec = st.goldTop[i] >= 0 ? world.sections.names[st.enums.sections[st.goldTop[i]]] : "";
     const resid = st.popResidualShare[i];
+    const L = lensState.lens;
+    const lensRow = L && lensState.values
+      ? `<div class="tip-lens"><span>${L.label}${lensState.group ? ` (${lensState.group})` : ""}</span><b>${
+        L.scale === "categorical" ? (L.categories ?? [])[lensState.values[i] as number] : `${fmtValue(lensState.values[i], L)} ${L.unit.startsWith("share") ? "" : L.unit}`}</b></div>`
+      : "";
     tip.innerHTML = `
-      <div class="tip-title">${m.nameSq} <span class="tip-sr">${m.nameSrLatn}</span></div>
+      <div class="tip-title">${m.nameSq} <span class="tip-sr">${m.nameSrLatn}</span></div>${lensRow}
       <div class="tip-sub">${terrain}${h.forest[i] ? " · forest" : ""}${h.river[i] ? " · river" : ""}</div>
       <table>
         <tr><td>Population</td><td>${fmtPop(st.pop[i])}${resid > 0.5 ? ' <span class="warn" title="Most of this hex\'s population comes from the municipal remainder (unlocated settlements or ASK estimate), spread by building count">≈</span>' : ""}</td></tr>
