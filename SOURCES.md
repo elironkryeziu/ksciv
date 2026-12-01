@@ -49,6 +49,11 @@ used. The plan with every dataset surveyed is in `docs/PHASE0_PLAN.md`.
 - **Lenses:** 17 lenses. The min / max / missing summary is in `docs/lens_summary.md`, written by `s10_lenses.py`.
   Missing values are hatched and never filled in. Hexes with nothing to show (no plant, mine, road and so on) are dimmed.
 
+- **Wonders:** ranked by one rule, `tier + size + fame`, with natural and cultural wonders ranked separately. See the
+  `pipeline/s11_wonders.py` docstring. Natural candidates are in `pipeline/curated/wonder_candidates_natural.csv`.
+  Cultural candidates are the UNESCO components plus Wikidata heritage items with at least 15 sitelinks. Fame and labels
+  come from the Wikidata API (CC0).
+
 ## Licence consequences
 
 - Data derived from OpenStreetMap (`public/data/*.json`) is © OpenStreetMap contributors, ODbL 1.0.

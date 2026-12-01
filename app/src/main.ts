@@ -5,6 +5,8 @@ import { HexRenderer } from "./hexgl";
 import { Overlay } from "./overlay";
 import { fmtValue, type Lens } from "./lenses";
 import { mountLensUI } from "./lensui";
+import { Drawer, topbarButton } from "./ui";
+import { openWonders, WonderLayer } from "./wonders";
 
 const BASE_LABEL = ["Grassland", "Plains (cropland)", "Marsh", "Rocky", "Lake"];
 const RELIEF_LABEL = ["", "Hills", "Mountains"];
@@ -56,6 +58,34 @@ async function main(): Promise<void> {
   cam.fit(minx, miny, maxx, maxy);
   window.addEventListener("resize", resize);
 
+  // ---- drawer, wonders, camera animation ----
+  const drawer = new Drawer();
+  const wonders = new WonderLayer(world, await (await fetch(`${import.meta.env.BASE_URL}data/wonders.json`)).json());
+  overlay.wonders = wonders;
+  const redraw = () => { dirty = true; };
+  let anim = 0;
+  const flyTo = (hex: number, zoom = 0.05) => {
+    const from = { x: cam.x, y: cam.y, z: cam.zoom };
+    // keep the target left of the drawer (420 px wide)
+    const to = { x: world.cx[hex] + 210 / zoom, y: world.cy[hex], z: zoom };
+    const t0 = performance.now();
+    const id = ++anim;
+    const step = (t: number) => {
+      if (id !== anim) return;
+      const k = Math.min(1, (t - t0) / 650);
+      const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+      const lz = Math.log(from.z) + (Math.log(to.z) - Math.log(from.z)) * e;
+      cam.zoom = Math.exp(lz);
+      cam.x = from.x + (to.x - from.x) * e;
+      cam.y = from.y + (to.y - from.y) * e;
+      dirty = true;
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  const showWonders = () => drawer.current === "wonders" ? drawer.close() : openWonders(drawer, world, wonders, flyTo, redraw);
+  topbarButton("wonders", "Wonders", "W", showWonders);
+
   // ---- frame loop: render only when something changed ----
   const frameTimes: number[] = [];
   const frame = () => {
@@ -74,7 +104,10 @@ async function main(): Promise<void> {
   // ---- input: drag to pan, wheel/pinch to zoom ----
   const pointers = new Map<number, { x: number; y: number }>();
   let pinchDist = 0;
+  let downAt: { x: number; y: number } | null = null;
   ovCanvas.addEventListener("pointerdown", (e) => {
+    downAt = { x: e.clientX, y: e.clientY };
+    anim++; // cancel any camera animation
     ovCanvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     ovCanvas.classList.add("dragging");
@@ -104,6 +137,10 @@ async function main(): Promise<void> {
     showTip(h, e.clientX, e.clientY);
   });
   const endPointer = (e: PointerEvent) => {
+    if (e.type === "pointerup" && downAt && pointers.size === 1 && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 5) {
+      onClick(e.clientX, e.clientY);
+    }
+    downAt = null;
     pointers.delete(e.pointerId);
     if (pointers.size < 2) pinchDist = 0;
     if (pointers.size === 0) ovCanvas.classList.remove("dragging");
@@ -118,6 +155,14 @@ async function main(): Promise<void> {
     cam.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015));
     dirty = true;
   }, { passive: false });
+
+  function onClick(sx: number, sy: number): void {
+    const won = wonders.at(cam, sx, sy);
+    if (won) {
+      wonders.selected = won;
+      openWonders(drawer, world, wonders, flyTo, redraw);
+    }
+  }
 
   function showTip(i: number, sx: number, sy: number): void {
     if (i < 0) { tip.hidden = true; return; }
@@ -183,6 +228,7 @@ async function main(): Promise<void> {
     };
   };
   (window as unknown as Record<string, unknown>).__cam = cam;
+  (window as unknown as Record<string, unknown>).__open = (id: string) => { if (id === "wonders") showWonders(); };
   (window as unknown as Record<string, unknown>).__redraw = () => { dirty = true; };
 }
 

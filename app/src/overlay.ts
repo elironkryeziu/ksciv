@@ -4,6 +4,7 @@
 import type { Camera } from "./camera";
 import type { World } from "./data";
 import { CityLayer } from "./cities";
+import type { WonderLayer } from "./wonders";
 
 function pathFrom(lines: number[][]): Path2D {
   const p = new Path2D();
@@ -22,6 +23,7 @@ export class Overlay {
   private hexPath: Path2D;
   readonly cities: CityLayer;
   muniLens = false;
+  wonders: WonderLayer | null = null;
 
   private canvas: HTMLCanvasElement;
   private world: World;
@@ -78,6 +80,7 @@ export class Overlay {
     ctx.stroke(this.country);
 
     this.cities.drawTiles(ctx, cam, dpr);
+    this.wonders?.drawArea(ctx, cam, dpr);
 
     if (hover >= 0) {
       ctx.save();
@@ -88,5 +91,6 @@ export class Overlay {
       ctx.restore();
     }
     this.cities.drawIcons(ctx, cam, dpr);
+    this.wonders?.drawIcons(ctx, cam);
   }
 }

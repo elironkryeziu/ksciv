@@ -1,0 +1,7 @@
+osm_id,qid,category,name_en,note
+r7708534,Q1412844,national_park,Sharr Mountains National Park,"Law 2011/04-L-087"
+r7458650,Q26928875,national_park,Bjeshkët e Nemuna National Park,"Law 2011/04-L-086"
+r2515976,Q1479905,landmark,Gazivoda / Ujman Lake,"reservoir lake; area counted inside Kosovo only"
+w1422823667,Q1166159,landmark,Rugova Canyon,"OSM natural=valley"
+w511819812,Q3299918,protected,Mirusha Waterfalls,"OSM boundary=protected_area"
+w470716146,Q12757016,protected,Gërmia Protected Landscape,"legally a protected landscape; OSM tags it boundary=national_park"
