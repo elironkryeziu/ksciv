@@ -96,6 +96,9 @@ def main():
         muni_out.append({
             "id": m, "nameSq": row.name_sq, "nameSr": name_sr[m], "nameSrLatn": name_sr_latn[m],
             "pop": int(row["pop"]), "popEnumerated": int(row.pop_enumerated), "askEstimate": bool(row.ask_estimate),
+            "pop2011": clean(row.pop_2011),
+            # change between the 2011 and 2024 census counts (same enumerated basis); None where 2011 is missing
+            "growth": round(float(row.pop_enumerated / row.pop_2011 - 1), 4) if row.pop_2011 == row.pop_2011 else None,
             "households": clean(row.households),
             "age": {"0-14": clean(row.age_0_14), "15-64": clean(row.age_15_64), "65+": clean(row.age_65p)},
             "edu": {"pop15": clean(row.edu_pop15), "tertiary": clean(row.edu_tertiary), "none": clean(row.edu_none)},

@@ -49,6 +49,8 @@ void main() {
   float elev = vExtra.x, seed = vExtra.y;
   vec2 p = vLocal;
   vec3 col = baseColor(base);
+  // built-up land: a soft paved tint (houses are drawn as sprites on the overlay)
+  col = mix(col, vec3(0.66, 0.63, 0.56), clamp(built * 0.9, 0.0, 0.45));
   // ground texture
   float n = vnoise(vWorld / 180.0) * 0.6 + vnoise(vWorld / 60.0) * 0.4;
   col *= 0.9 + 0.2 * n;
@@ -120,13 +122,6 @@ void main() {
       float inside = 1.0 - smoothstep(0.24, 0.28, r);
       vec3 leaf = mix(vec3(0.12, 0.30, 0.12), vec3(0.24, 0.46, 0.20), clamp(0.5 - dot(d, vec2(0.7, -0.7)) * 2.0, 0.0, 1.0));
       if (relief < 1.5 || p.y < -0.45) col = mix(col, leaf, uDetail * inside * 0.95);
-    }
-    if (built > 0.08) { // built-up land: small rooftops, denser where more is built
-      vec2 q = p * 6.0 + seed * 11.0;
-      vec2 cell = floor(q), f = fract(q);
-      float on = step(hash(cell * 1.3 + seed), built * 1.4);
-      float roof = step(0.2, f.x) * step(f.x, 0.8) * step(0.25, f.y) * step(f.y, 0.75);
-      col = mix(col, mix(vec3(0.78, 0.42, 0.30), vec3(0.85, 0.82, 0.76), hash(cell)), uDetail * on * roof * 0.9);
     }
   }
 

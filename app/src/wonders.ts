@@ -70,12 +70,12 @@ export class WonderLayer {
     for (const won of this.list) {
       // at country zoom only the top wonders are shown
       if (hexCss < 14 && won.rank > (won.kind === "natural" ? 3 : 4)) continue;
-      const [sx, sy] = cam.toScreen(w.cx[won.hex], w.cy[won.hex]);
+      const [sx, sy] = this.pos(cam, won);
       if (sx < -40 || sy < -40 || sx > cam.width + 40 || sy > cam.height + 40) continue;
       const r = Math.max(7, Math.min(15, hexCss * 0.3));
       const sel = this.selected === won;
       ctx.save();
-      ctx.translate(sx, sy + (won.kind === "cultural" ? r * 0.9 : 0));
+      ctx.translate(sx, sy);
       // star-cut medallion
       ctx.beginPath();
       for (let k = 0; k < 16; k++) {
@@ -94,7 +94,7 @@ export class WonderLayer {
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(won.kind === "natural" ? "★" : "♜", 0, 1);
-      if (hexCss >= 80 || sel) {
+      if (sel) {
         ctx.font = `600 11px "Trebuchet MS", sans-serif`;
         ctx.lineWidth = 3;
         ctx.strokeStyle = "rgba(10,12,16,.85)";
@@ -107,6 +107,19 @@ export class WonderLayer {
     }
   }
 
+  /** Screen position: cultural wonders sit at the lower-right of their hex so they don't cover cities. */
+  private pos(cam: Camera, won: Wonder): [number, number] {
+    const w = this.w;
+    const [x, y] = cam.toScreen(w.cx[won.hex], w.cy[won.hex]);
+    if (won.kind === "natural") return [x, y];
+    const hexCss = w.hex.hexWidth * cam.zoom;
+    // several cultural wonders on one hex fan out along its lower edge
+    const same = this.list.filter((o) => o.kind === "cultural" && o.hex === won.hex);
+    const k = same.indexOf(won);
+    const spread = Math.min(hexCss * 0.16, 22);
+    return [x + hexCss * 0.28 - k * spread, y + hexCss * 0.3 + (k % 2) * spread * 0.4];
+  }
+
   /** Hit test in screen space (for clicks). */
   at(cam: Camera, sx: number, sy: number): Wonder | null {
     const w = this.w;
@@ -114,8 +127,7 @@ export class WonderLayer {
     const r = Math.max(7, Math.min(15, hexCss * 0.3)) + 3;
     for (const won of this.list) {
       if (hexCss < 14 && won.rank > (won.kind === "natural" ? 3 : 4)) continue;
-      const [x, y0] = cam.toScreen(w.cx[won.hex], w.cy[won.hex]);
-      const y = y0 + (won.kind === "cultural" ? r * 0.9 : 0);
+      const [x, y] = this.pos(cam, won);
       if (Math.hypot(sx - x, sy - y) <= r) return won;
     }
     return null;

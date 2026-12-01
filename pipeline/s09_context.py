@@ -165,6 +165,18 @@ def main():
     her.drop(columns="geometry").to_parquet(WORK / "heritage.parquet")
     prot.drop(columns="geometry").assign(area_ha=prot.area / 1e4).to_parquet(WORK / "protected.parquet")
 
+    # main roads and rail for drawing (motorway, trunk, primary, rail), clipped and simplified, origin-relative metres
+    meta = json.loads((WORK / "grid_meta.json").read_text())
+    x0, y0 = meta["x0"], meta["y0"]
+    roads = {}
+    for kind in ("motorway", "trunk", "primary", "rail"):
+        g = lines[lines.kind == kind].geometry.intersection(border).union_all().simplify(40)
+        parts = getattr(g, "geoms", [g])
+        roads[kind] = [np.round(np.asarray(p.coords)[:, :2] - [x0, y0]).astype(int).ravel().tolist()
+                       for p in parts if p.geom_type == "LineString" and len(p.coords) > 1]
+    from common import OUT, write_json
+    write_json(OUT / "roads.json", roads)
+
     out.to_parquet(WORK / "hex_context.parquet")
     log("context", f"temp {np.nanmin(out.temp_c):.1f}..{np.nanmax(out.temp_c):.1f} C, precip "
                    f"{np.nanmin(out.precip_mm):.0f}..{np.nanmax(out.precip_mm):.0f} mm, PGA "

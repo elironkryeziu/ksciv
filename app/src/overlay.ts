@@ -18,6 +18,7 @@ function pathFrom(lines: number[][]): Path2D {
 export class Overlay {
   private ctx: CanvasRenderingContext2D;
   private rivers: Path2D;
+  private roads: Record<string, Path2D>;
   private munis: Path2D;
   private country: Path2D;
   private hexPath: Path2D;
@@ -36,6 +37,7 @@ export class Overlay {
     this.ctx = canvas.getContext("2d")!;
     this.cities = new CityLayer(world);
     this.rivers = pathFrom(world.rivers.flatMap((r) => r.lines));
+    this.roads = Object.fromEntries(Object.entries(world.roads).map(([k, v]) => [k, pathFrom(v)]));
     this.munis = pathFrom(world.borders.munis.flat());
     this.muniPaths = world.borders.munis.map((rings) => pathFrom(rings));
     this.country = pathFrom(world.borders.country);
@@ -58,6 +60,21 @@ export class Overlay {
     const px = 1 / z; // one device pixel in metres
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
+
+    // roads as pale ribbons (widths in metres, clamped to a pixel range), rail as a thin dark line
+    const z0 = cam.zoom * dpr;
+    const ribbon = (k: string, metres: number, minPx: number, maxPx: number, col: string, edge: string) => {
+      const wpx = Math.min(Math.max(minPx * dpr, metres * z0), maxPx * dpr);
+      ctx.strokeStyle = edge; ctx.lineWidth = (wpx + 1.5 * dpr) * px; ctx.stroke(this.roads[k]);
+      ctx.strokeStyle = col; ctx.lineWidth = wpx * px; ctx.stroke(this.roads[k]);
+    };
+    const hexCss = this.world.hex.hexWidth * cam.zoom;
+    if (hexCss >= 10) ribbon("primary", 22, 0.8, 4, "rgba(226,214,178,0.75)", "rgba(80,70,50,0.35)");
+    ribbon("trunk", 32, 1.1, 6, "rgba(232,218,176,0.9)", "rgba(80,70,50,0.45)");
+    ribbon("motorway", 45, 1.5, 8, "#efe0b4", "rgba(70,60,40,0.55)");
+    if (hexCss >= 10) {
+      ctx.strokeStyle = "rgba(60,55,50,0.8)"; ctx.lineWidth = Math.max(1 * dpr, 10 * z0) * px; ctx.stroke(this.roads.rail);
+    }
 
     ctx.strokeStyle = "rgba(70,150,220,0.95)";
     ctx.lineWidth = Math.min(Math.max(1.2 * dpr, 70 * z), 5 * dpr) * px;
@@ -89,7 +106,6 @@ export class Overlay {
       ctx.lineWidth = 3 * dpr * px;
       ctx.stroke(this.muniPaths[this.highlightMuni]);
     }
-    this.cities.drawTiles(ctx, cam, dpr);
     this.wonders?.drawArea(ctx, cam, dpr);
 
     if (hover >= 0) {
@@ -100,6 +116,7 @@ export class Overlay {
       ctx.stroke(this.hexPath);
       ctx.restore();
     }
+    this.cities.drawSprites(ctx, cam, dpr);
     this.cities.drawIcons(ctx, cam, dpr);
     this.wonders?.drawIcons(ctx, cam);
   }

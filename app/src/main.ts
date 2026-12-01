@@ -101,6 +101,8 @@ async function main(): Promise<void> {
     });
   topbarButton("advisors", "Advisors", "A", showAdvisors);
   const cityData = await (await fetch(`${import.meta.env.BASE_URL}data/cityview.json`)).json() as CityViewData;
+  overlay.cities.yields = cityData.munis.map((y) => ({ food: y.food.value, production: y.production.value,
+    gold: y.gold.value, science: y.science.value, culture: y.culture.value }));
   const showCity = (muni: number, fly = true) => {
     overlay.cities.selectedMuni = muni;
     drawer.onClose = () => { overlay.cities.selectedMuni = -1; dirty = true; };
@@ -269,6 +271,7 @@ async function main(): Promise<void> {
   const showHelp = () => drawer.current === "help" ? drawer.close() : openHelp(drawer, sources);
   topbarButton("help", "Sources", "?", showHelp);
   (window as unknown as Record<string, unknown>).__cam = cam;
+  (window as unknown as Record<string, unknown>).__world = world;
   (window as unknown as Record<string, unknown>).__open = (id: string, arg?: number) => {
     if (id === "wonders") showWonders();
     if (id === "city") showCity(arg ?? 0);

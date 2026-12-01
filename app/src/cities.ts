@@ -4,7 +4,8 @@
 // hex. An employment-based district goes on a free hex near the seat, in the same municipality,
 // filled ring by ring and preferring hexes with more OSM buildings.
 import type { Camera } from "./camera";
-import { fmtPop, neighbours, type World } from "./data";
+import { fmtEur, fmtPop, neighbours, type World } from "./data";
+import { drawCity, drawVillage, SpriteCache } from "./citysprites";
 
 export const DISTRICT_ICON: Record<string, { glyph: string; color: string }> = {
   "Farmland": { glyph: "🌾", color: "#8a9a2b" },
@@ -28,6 +29,17 @@ export const DISTRICT_ICON: Record<string, { glyph: string; color: string }> = {
   "Craft Quarter": { glyph: "🧵", color: "#a0603a" },
   "Aerodrome": { glyph: "✈", color: "#4a7fa0" },
 };
+
+/** City specialisation shown above the banner: the district type backed by the highest census LQ. */
+const SPECIALITY: Record<string, string> = {
+  "Farmland": "Farming", "Mine": "Mining", "Industrial Zone": "Industrial", "Power Plant": "Power",
+  "Utilities": "Utilities", "Builders' Yard": "Builders", "Commercial Hub": "Market", "Logistics Hub": "Logistics",
+  "Tourism Quarter": "Resort", "Tech Campus": "Tech", "Financial District": "Finance", "Real Estate": "Residential",
+  "Science Campus": "Science", "Business Services": "Services", "Government Plaza": "Admin", "Campus": "College",
+  "Hospital": "Health", "Entertainment Complex": "Arts", "Craft Quarter": "Craft",
+};
+
+export interface BannerYields { food: number; production: number; gold: number; science: number; culture: number }
 
 export interface PlacedDistrict { muni: number; type: string; hex: number }
 
@@ -93,6 +105,10 @@ export class CityLayer {
   hoverMuni = -1;
   /** banner rectangles drawn last frame, for click hit-testing */
   private hits: { muni: number; rect: Rect }[] = [];
+  private sprites = new SpriteCache();
+  private villages: { hex: number; density: number }[] = [];
+  private speciality = new Map<number, { tag: string; type: string }>();
+  yields: BannerYields[] | null = null;
 
   constructor(w: World) {
     this.w = w;
@@ -111,56 +127,83 @@ export class CityLayer {
       const r = w.stats.resource[i];
       if (r >= 0 || w.stats.mineHa[i] >= 50) this.mineHexes.push({ hex: i, resource: r >= 0 ? w.stats.enums.resource[r] : null });
     }
+    const special = new Set([...w.cities.map((c) => c.hex), ...w.towns.map((t) => t.hex)]);
+    for (let i = 0; i < w.hex.count; i++) {
+      const b = w.hex.lcBuilt[i];
+      if (b >= 0.1 && !special.has(i)) this.villages.push({ hex: i, density: b < 0.2 ? 1 : b < 0.4 ? 2 : 3 });
+    }
+    for (const m of w.munis) {
+      let best: { lq: number; type: string } | null = null;
+      for (const d of m.districts) for (const e of d.evidence) {
+        const lq = Number(e.lq ?? 0);
+        if (String(e.basis).startsWith("employment") && (!best || lq > best.lq)) best = { lq, type: d.type };
+      }
+      if (best && SPECIALITY[best.type]) {
+        this.speciality.set(m.id, { type: best.type, tag: `${SPECIALITY[best.type]} ${m.pop >= 50000 ? "city" : "town"}` });
+      }
+    }
   }
 
-  /** City tiles in world coordinates: called with the overlay's world transform active. */
-  drawTiles(ctx: CanvasRenderingContext2D, cam: Camera, dpr: number): void {
+  /** Cities, towns and villages as isometric sprites, screen space, back to front. */
+  drawSprites(ctx: CanvasRenderingContext2D, cam: Camera, dpr: number): void {
     const w = this.w;
-    const hexPx = w.hex.hexWidth * cam.zoom * dpr;
-    if (hexPx < 6) return;
-    const S = w.size;
-    for (const c of w.cities) {
-      const x = w.cx[c.hex], y = w.cy[c.hex];
-      const r = S * 0.62;
-      // walls
+    const hexCss = w.hex.hexWidth * cam.zoom;
+    if (hexCss < 5) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const on = (sx: number, sy: number, pad: number) => sx > -pad && sy > -pad && sx < cam.width + pad && sy < cam.height + pad;
+    type S = { y: number; draw: () => void };
+    const list: S[] = [];
+    const hexR = w.size * cam.zoom;              // centre-to-corner, CSS px
+    const hexPath = (sx: number, sy: number, k = 1) => {
       ctx.beginPath();
-      for (let k = 0; k < 6; k++) {
-        const a = ((30 + 60 * k) * Math.PI) / 180;
-        ctx[k ? "lineTo" : "moveTo"](x + Math.cos(a) * r, y + Math.sin(a) * r);
+      for (let a = 0; a < 6; a++) {
+        const t = ((30 + 60 * a) * Math.PI) / 180;
+        ctx[a ? "lineTo" : "moveTo"](sx + Math.cos(t) * hexR * k, sy - Math.sin(t) * hexR * k);
       }
       ctx.closePath();
-      ctx.fillStyle = "#c9b48a";
-      ctx.fill();
-      ctx.lineWidth = S * 0.06;
-      ctx.strokeStyle = "#6b5a3c";
-      ctx.stroke();
-      if (hexPx < 24) continue;
-      // houses: deterministic little roofs, more for bigger cities
-      const n = Math.min(14, 4 + Math.round(Math.log10(c.pop) * 2));
-      for (let k = 0; k < n; k++) {
-        const t = (k * 2.399963) % (Math.PI * 2);
-        const rr = r * 0.25 + (r * 0.55 * ((k * 0.618) % 1));
-        const hx = x + Math.cos(t) * rr * 0.85, hy = y + Math.sin(t) * rr * 0.85;
-        const s = S * 0.085;
-        ctx.fillStyle = k % 3 ? "#e8e0cc" : "#d9cfb6";
-        ctx.fillRect(hx - s, hy - s * 0.8, s * 2, s * 1.4);
-        ctx.fillStyle = k % 2 ? "#b4492f" : "#9a3b28";
-        ctx.beginPath();
-        ctx.moveTo(hx - s * 1.2, hy + s * 0.6);
-        ctx.lineTo(hx, hy + s * 1.5);
-        ctx.lineTo(hx + s * 1.2, hy + s * 0.6);
-        ctx.fill();
+    };
+    if (hexCss >= 22) {
+      for (const v of this.villages) {
+        const [sx, sy] = cam.toScreen(w.cx[v.hex], w.cy[v.hex]);
+        if (!on(sx, sy, hexCss)) continue;
+        list.push({ y: sy, draw: () => {
+          const size = hexCss * 0.95;
+          const img = this.sprites.get(`v${v.hex % 7}-${v.density}`, size * dpr, (px) => drawVillage(px, v.hex % 7, v.density));
+          ctx.drawImage(img, sx - size / 2, sy - size / 2, size, size);
+        } });
       }
-      // keep
-      ctx.fillStyle = "#8d7b5a";
-      ctx.fillRect(x - S * 0.09, y - S * 0.1, S * 0.18, S * 0.36);
-      ctx.fillStyle = "#e9c45c";
-      ctx.beginPath();
-      ctx.moveTo(x - S * 0.12, y + S * 0.26);
-      ctx.lineTo(x, y + S * 0.42);
-      ctx.lineTo(x + S * 0.12, y + S * 0.26);
-      ctx.fill();
+      for (const t of w.towns) {
+        const [sx, sy] = cam.toScreen(w.cx[t.hex], w.cy[t.hex]);
+        if (!on(sx, sy, hexCss)) continue;
+        list.push({ y: sy, draw: () => {
+          const size = hexCss * 0.95;
+          const img = this.sprites.get(`t${t.hex}`, size * dpr, (px) => drawCity(px, { seed: t.hex, pop: Math.min(t.pop, 9000) }));
+          ctx.drawImage(img, sx - size / 2, sy - size / 2, size, size);
+        } });
+      }
     }
+    for (const c of w.cities) {
+      const [sx, sy] = cam.toScreen(w.cx[c.hex], w.cy[c.hex]);
+      if (!on(sx, sy, hexCss * 1.5)) continue;
+      list.push({ y: sy + 0.5, draw: () => {
+        if (hexCss >= 12) {
+          // darkened city hex with a faint gold rim
+          hexPath(sx, sy, 0.985);
+          const g = ctx.createRadialGradient(sx, sy, hexR * 0.1, sx, sy, hexR);
+          g.addColorStop(0, "rgba(10,14,8,0.42)");
+          g.addColorStop(1, "rgba(10,14,8,0.18)");
+          ctx.fillStyle = g;
+          ctx.fill();
+          ctx.strokeStyle = c.muni === this.selectedMuni ? "rgba(255,240,180,0.9)" : "rgba(255,236,170,0.35)";
+          ctx.lineWidth = c.muni === this.selectedMuni ? 2 : 1;
+          ctx.stroke();
+        }
+        const size = hexCss * (hexCss < 12 ? 1.6 : c.pop >= 70000 ? 1.22 : 1.1);
+        const img = this.sprites.get(`c${c.muni}`, size * dpr, (px) => drawCity(px, { seed: c.muni + 1, pop: c.pop }));
+        ctx.drawImage(img, sx - size / 2, sy - size / 2, size, size);
+      } });
+    }
+    list.sort((a, b) => a.y - b.y).forEach((s2) => s2.draw());
   }
 
   /** Icons and banners in screen space. */
@@ -206,7 +249,8 @@ export class CityLayer {
           const [sx, sy] = cam.toScreen(w.cx[d.hex], w.cy[d.hex]);
           if (!onScreen(sx, sy)) continue;
           const ic = DISTRICT_ICON[d.type] ?? { glyph: "?", color: "#666" };
-          disc(sx, sy, ic.color, ic.glyph);
+          if (d.type === "Aerodrome") this.runway(ctx, sx, sy, hexCss);
+          else disc(sx, sy, ic.color, ic.glyph);
           if (hexCss >= 70) this.label(ctx, sx, sy + r + 9, d.type, 10);
         }
       }
@@ -222,7 +266,7 @@ export class CityLayer {
     for (const it of items) {
       const [sx, sy0] = cam.toScreen(w.cx[it.c.hex], w.cy[it.c.hex]);
       if (!onScreen(sx, sy0, 200)) continue;
-      const sy = sy0 - Math.max(14, hexCss * (it.kind === "city" ? 0.8 : 0.55));
+      const sy = sy0 - Math.max(14, hexCss * (it.kind === "city" ? 0.7 : 0.5));
       const rect = it.kind === "city" ? this.cityBanner(ctx, sx, sy, it.c as World["cities"][0], hexCss, true)
         : this.townBanner(ctx, sx, sy, it.c, true);
       if (placed.some((p) => overlaps(p, rect))) continue;
@@ -259,53 +303,130 @@ export class CityLayer {
     ctx.fillText(text, x, y);
   }
 
+  private runway(ctx: CanvasRenderingContext2D, x: number, y: number, hexCss: number): void {
+    const L = hexCss * 0.42;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = "rgba(60,80,40,0.35)";
+    ctx.beginPath(); ctx.ellipse(0, 0, L * 0.75, L * 0.38, -0.45, 0, Math.PI * 2); ctx.fill();
+    ctx.rotate(-0.45);
+    ctx.fillStyle = "#4a4d52";
+    ctx.fillRect(-L * 0.6, -L * 0.07, L * 1.2, L * 0.14);
+    ctx.strokeStyle = "#f2f2f2"; ctx.lineWidth = Math.max(1, L * 0.02);
+    ctx.setLineDash([L * 0.08, L * 0.06]);
+    ctx.beginPath(); ctx.moveTo(-L * 0.52, 0); ctx.lineTo(L * 0.52, 0); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.rotate(0.45);
+    ctx.fillStyle = "#dfe6ee"; ctx.fillRect(-L * 0.42, -L * 0.42, L * 0.28, L * 0.1);
+    ctx.fillStyle = "#c8d2dc"; ctx.fillRect(-L * 0.06, -L * 0.6, L * 0.06, L * 0.24);
+    ctx.fillStyle = "#7fb0d8"; ctx.fillRect(-L * 0.09, -L * 0.64, L * 0.12, L * 0.06);
+    ctx.restore();
+  }
+
+  /** Two-row banner: [pop ▲] NAME +growth (icon) / yields row; a speciality tag above. */
   private cityBanner(ctx: CanvasRenderingContext2D, x: number, y: number, c: World["cities"][0], hexCss: number, measureOnly: boolean): Rect {
-    const big = hexCss >= 22;
-    const fs = big ? 13 : 11;
-    const name = c.name;
-    const tw = textWidth(ctx, `bold ${fs}px "Trebuchet MS", sans-serif`, name);
-    const showSr = hexCss >= 40;
-    const srw = showSr ? textWidth(ctx, `${fs - 3}px "Trebuchet MS", sans-serif`, c.nameSrLatn) : 0;
-    const pop = fmtPop(c.pop) + (c.askEstimate ? "*" : "");
-    const pw = Math.max(fs * 1.9, pop.length * fs * 0.62 + 6);
-    const h = showSr ? fs * 2.5 : fs * 1.75;
-    const w = pw + Math.max(tw, srw) + 16;
-    const rect = { x: x - w / 2, y: y - h / 2, w, h };
+    const m = this.w.munis[c.muni];
+    const level = hexCss < 14 ? 0 : hexCss < 30 ? 1 : hexCss < 45 ? 2 : 3;
+    const fs = level === 0 ? 12 : 15;
+    const nameFont = `small-caps 600 ${fs}px "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif`;
+    const popFont = `bold ${fs - 2}px "Trebuchet MS", sans-serif`;
+    const pop = fmtPop(c.pop).toUpperCase() + (c.askEstimate ? "*" : "");
+    const growth = m.growth;
+    const arrow = growth === null ? "" : growth >= 0 ? " ▲" : " ▼";
+    const pw = textWidth(ctx, popFont, pop + arrow) + 14;
+    const nw = textWidth(ctx, nameFont, c.name);
+    const gText = level >= 1 ? (growth === null ? "—" : `${growth >= 0 ? "+" : "−"}${Math.abs(growth * 100).toFixed(1)}%`) : "";
+    const gw = gText ? textWidth(ctx, `bold ${fs - 3}px "Trebuchet MS", sans-serif`, gText) + 12 : 0;
+    const iconW = level >= 2 ? fs * 1.6 + 6 : 0;
+    const h = fs * 1.75;
+    const W = pw + nw + 22 + gw + iconW;
+    const spec = this.speciality.get(c.muni);
+    const y2 = this.yields?.[c.muni];
+    const yieldItems = level >= 3 && y2 ? [
+      ["🌾", fmtK(y2.food)], ["⚙", fmtK(y2.production)], ["💰", "~" + fmtEur(y2.gold).replace("€", "€")],
+      ["🎓", fmtK(y2.science)], ["🎭", fmtK(y2.culture)],
+    ] : [];
+    const yFont = `bold 11px "Trebuchet MS", sans-serif`;
+    const yw = yieldItems.reduce((a, [, v]) => a + textWidth(ctx, yFont, v) + 30, 0) + 6;
+    const tagH = level >= 2 && spec ? 14 : 0;
+    const rowH = yieldItems.length ? 19 : 0;
+    const rect = { x: x - Math.max(W, yw) / 2, y: y - h / 2 - tagH, w: Math.max(W, yw), h: h + tagH + rowH };
     if (measureOnly) return rect;
     const sel = c.muni === this.selectedMuni || c.muni === this.hoverMuni;
-    // solid offset shadow (canvas shadowBlur is too slow to redraw every frame)
+    const left = x - W / 2, top = y - h / 2;
+    // yields row (behind the main plate)
+    if (yieldItems.length) {
+      const yl = x - yw / 2;
+      ctx.beginPath(); ctx.roundRect(yl, top + h - 4, yw, rowH + 4, [0, 0, 5, 5]);
+      ctx.fillStyle = "rgba(14,18,24,0.94)"; ctx.fill();
+      ctx.strokeStyle = "rgba(233,196,92,0.55)"; ctx.lineWidth = 1; ctx.stroke();
+      let cx = yl + 8;
+      ctx.textBaseline = "middle";
+      yieldItems.forEach(([g, v], k) => {
+        ctx.font = `11px "Apple Color Emoji","Segoe UI Emoji",sans-serif`; ctx.textAlign = "left";
+        ctx.fillText(g, cx, top + h + rowH / 2);
+        ctx.font = yFont; ctx.fillStyle = "#f1e6c6";
+        ctx.fillText(v, cx + 15, top + h + rowH / 2 + 0.5);
+        cx += textWidth(ctx, yFont, v) + 30;
+        if (k < yieldItems.length - 1) { ctx.fillStyle = "#8a7a52"; ctx.fillText("•", cx - 10, top + h + rowH / 2); }
+      });
+    }
+    // speciality tag
+    if (tagH && spec) {
+      const tf = `bold 9.5px "Trebuchet MS", sans-serif`;
+      const text = spec.tag.toUpperCase();
+      const tw = textWidth(ctx, tf, text) * 1.12 + 14;
+      ctx.beginPath(); ctx.roundRect(x - tw / 2, top - tagH, tw, tagH + 2, [4, 4, 0, 0]);
+      ctx.fillStyle = DISTRICT_ICON[spec.type]?.color ?? "#7a5a9a"; ctx.fill();
+      ctx.strokeStyle = "rgba(255,240,200,0.6)"; ctx.lineWidth = 1; ctx.stroke();
+      ctx.font = tf; ctx.fillStyle = "#fff8e6"; ctx.textAlign = "center";
+      ctx.letterSpacing = "1px";
+      ctx.fillText(text, x, top - tagH / 2 + 1);
+      ctx.letterSpacing = "0px";
+    }
+    // main plate
     ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.beginPath(); ctx.roundRect(left + 1.5, top + 2, W, h, 6); ctx.fill();
+    const g = ctx.createLinearGradient(0, top, 0, top + h);
+    g.addColorStop(0, sel ? "#34475f" : "#273647"); g.addColorStop(1, sel ? "#1c2a3a" : "#121b25");
+    ctx.beginPath(); ctx.roundRect(left, top, W, h, 6);
+    ctx.fillStyle = g; ctx.fill();
+    ctx.lineWidth = sel ? 2 : 1.5; ctx.strokeStyle = sel ? "#fff2b8" : "#d9b45a"; ctx.stroke();
+    // population pill with a pointed right edge
+    const pg = ctx.createLinearGradient(0, top, 0, top + h);
+    pg.addColorStop(0, c.askEstimate ? "#8a7440" : "#e0b54e"); pg.addColorStop(1, c.askEstimate ? "#5e4d28" : "#9a7222");
     ctx.beginPath();
-    ctx.roundRect(rect.x + 1.5, rect.y + 2, w, h, 4);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.roundRect(rect.x, rect.y, w, h, 4);
-    ctx.fillStyle = sel ? "#2c4a6e" : "#1d3048";
-    ctx.fill();
-    ctx.lineWidth = sel ? 2 : 1.5;
-    ctx.strokeStyle = sel ? "#fff2b8" : "#e9c45c";
-    ctx.beginPath();
-    ctx.roundRect(rect.x, rect.y, w, h, 4);
-    ctx.stroke();
-    // population plate
-    ctx.fillStyle = c.askEstimate ? "#6e5a2a" : "#b8922f";
-    ctx.beginPath();
-    ctx.roundRect(rect.x + 2, rect.y + 2, pw, h - 4, 3);
-    ctx.fill();
-    ctx.fillStyle = "#fff";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.font = `bold ${fs - 1}px "Trebuchet MS", sans-serif`;
-    ctx.fillText(pop, rect.x + 2 + pw / 2, y + 0.5);
-    ctx.textAlign = "left";
-    ctx.font = `bold ${fs}px "Trebuchet MS", sans-serif`;
-    ctx.fillStyle = "#fff8e0";
-    const tx = rect.x + pw + 9;
-    ctx.fillText(name, tx, showSr ? y - fs * 0.45 : y + 0.5);
-    if (showSr) {
-      ctx.font = `${fs - 3}px "Trebuchet MS", sans-serif`;
-      ctx.fillStyle = "#b9c6d8";
-      ctx.fillText(c.nameSrLatn, tx, y + fs * 0.6);
+    ctx.moveTo(left + 6, top + 2); ctx.lineTo(left + pw, top + 2); ctx.lineTo(left + pw + 8, top + h / 2);
+    ctx.lineTo(left + pw, top + h - 2); ctx.lineTo(left + 6, top + h - 2);
+    ctx.quadraticCurveTo(left + 2, top + h - 2, left + 2, top + h - 6); ctx.lineTo(left + 2, top + 6);
+    ctx.quadraticCurveTo(left + 2, top + 2, left + 6, top + 2); ctx.closePath();
+    ctx.fillStyle = pg; ctx.fill();
+    ctx.textBaseline = "middle"; ctx.textAlign = "left";
+    ctx.font = popFont; ctx.fillStyle = "#fffaf0";
+    ctx.fillText(pop, left + 8, y + 0.5);
+    if (arrow) {
+      ctx.fillStyle = growth! >= 0 ? "#2d5a1e" : "#6a1e14";
+      ctx.font = `bold ${fs - 5}px "Trebuchet MS", sans-serif`;
+      ctx.fillText(arrow, left + 8 + textWidth(ctx, popFont, pop), y + 0.5);
+    }
+    // name
+    ctx.font = nameFont; ctx.fillStyle = "#fbf1d6";
+    ctx.fillText(c.name, left + pw + 14, y + 1);
+    // growth
+    if (gText) {
+      ctx.font = `bold ${fs - 3}px "Trebuchet MS", sans-serif`;
+      ctx.fillStyle = growth === null ? "#9a9280" : growth >= 0 ? "#8fe08a" : "#f08a78";
+      ctx.fillText(gText, left + pw + 14 + nw + 10, y + 0.5);
+    }
+    // speciality icon
+    if (iconW) {
+      const ix = left + W - iconW / 2 - 3, r = fs * 0.78;
+      ctx.beginPath(); ctx.arc(ix, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = "#3b3326"; ctx.fill();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = "#d9b45a"; ctx.stroke();
+      ctx.font = `${Math.round(r * 1.1)}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`; ctx.textAlign = "center";
+      ctx.fillStyle = "#fff";
+      ctx.fillText(spec ? DISTRICT_ICON[spec.type]?.glyph ?? "🏛" : "🏛", ix, y + 1);
     }
     return rect;
   }
@@ -329,4 +450,11 @@ export class CityLayer {
     ctx.fillText(text, x, y + 0.5);
     return rect;
   }
+}
+
+function fmtK(v: number): string {
+  if (v >= 1e6) return `${(v / 1e6).toFixed(1)}M`;
+  if (v >= 1e4) return `${Math.round(v / 1e3)}K`;
+  if (v >= 1e3) return `${(v / 1e3).toFixed(1)}K`;
+  return `${Math.round(v)}`;
 }

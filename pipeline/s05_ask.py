@@ -95,9 +95,12 @@ def main():
     out["age_15_64"] = out["pop"] - out.age_0_14 - out.age_65p
     # Enumerated population
     e = read(ASK / "census2024_04.json"); e.columns = ["muni", "year", "sex", "age", "value"]
-    e = e[(e.year == "2024") & (e.sex == "Total") & (e.age == "Total")]
+    e = e[(e.sex == "Total") & (e.age == "Total")]
     e["m"] = e.muni.map(midx)
-    out["pop_enumerated"] = e.dropna(subset=["m"]).set_index("m").value.reindex(out.index).astype(int)
+    e = e.dropna(subset=["m"])
+    out["pop_enumerated"] = e[e.year == "2024"].set_index("m").value.reindex(out.index).astype(int)
+    # 2011 census count; missing for the four municipalities not enumerated in 2011 (left missing)
+    out["pop_2011"] = e[e.year == "2011"].set_index("m").value.reindex(out.index)
     out["ask_estimate"] = out["pop"] != out["pop_enumerated"]
 
     # Households (2024)

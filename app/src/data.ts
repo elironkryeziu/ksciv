@@ -50,6 +50,9 @@ export interface Muni {
   pop: number;
   popEnumerated: number;
   askEstimate: boolean;
+  pop2011: number | null;
+  /** 2011 -> 2024 change in census counts; null where 2011 was not enumerated */
+  growth: number | null;
   households: number;
   age: Record<string, number>;
   edu: { pop15: number; tertiary: number; none: number };
@@ -96,6 +99,7 @@ export interface World {
   cities: City[];
   towns: Town[];
   plants: Plant[];
+  roads: Record<"motorway" | "trunk" | "primary" | "rail", number[][]>;
   rivers: River[];
   borders: Borders;
   /** hex centre x/y in metres relative to the grid origin (y points north) */
@@ -112,7 +116,7 @@ async function getJSON<T>(name: string): Promise<T> {
 }
 
 export async function loadWorld(): Promise<World> {
-  const [hex, rivers, borders, stats, muniFile, cityFile, plants] = await Promise.all([
+  const [hex, rivers, borders, stats, muniFile, cityFile, plants, roads] = await Promise.all([
     getJSON<HexData>("hexes.json"),
     getJSON<River[]>("rivers.json"),
     getJSON<Borders>("borders.json"),
@@ -120,6 +124,7 @@ export async function loadWorld(): Promise<World> {
     getJSON<{ munis: Muni[]; sections: World["sections"] }>("munis.json"),
     getJSON<{ cities: City[]; towns: Town[] }>("cities.json"),
     getJSON<Plant[]>("plants.json"),
+    getJSON<World["roads"]>("roads.json"),
   ]);
   const W = hex.hexWidth;
   const size = W / Math.sqrt(3);
@@ -134,7 +139,7 @@ export async function loadWorld(): Promise<World> {
   }
   return {
     hex, rivers, borders, stats, munis: muniFile.munis, sections: muniFile.sections,
-    cities: cityFile.cities, towns: cityFile.towns, plants, cx, cy, size, index,
+    cities: cityFile.cities, towns: cityFile.towns, plants, roads, cx, cy, size, index,
   };
 }
 
