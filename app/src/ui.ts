@@ -1,6 +1,17 @@
 import { t } from "./i18n";
 // Shared UI pieces: the right-hand drawer and the top-bar buttons that open it.
 
+/** Phone layout (bottom nav, bottom sheets). Keep in sync with the 760px breakpoint in style.css. */
+export const isMobile = () => window.matchMedia("(max-width: 760px)").matches;
+
+/** On phones only one bottom sheet (drawer or lens panel) is open at a time: opening one announces it. */
+export function announceSheet(id: string): void {
+  window.dispatchEvent(new CustomEvent("sheet-open", { detail: id }));
+}
+export function onOtherSheet(id: string, close: () => void): void {
+  window.addEventListener("sheet-open", (e) => { if ((e as CustomEvent).detail !== id && isMobile()) close(); });
+}
+
 export class Drawer {
   readonly el: HTMLElement;
   private body: HTMLElement;
@@ -16,7 +27,10 @@ export class Drawer {
     document.body.append(this.el);
     this.body = this.el.querySelector(".drawer-body")!;
     this.titleEl = this.el.querySelector("h2")!;
-    this.el.querySelector(".close")!.addEventListener("click", () => this.close());
+    this.el.querySelector(".close")!.addEventListener("click", (e) => { e.stopPropagation(); this.close(); });
+    // phones: tap the sheet's header to expand it to full height (and back)
+    this.el.querySelector("header")!.addEventListener("click", () => { if (isMobile()) this.el.classList.toggle("expanded"); });
+    onOtherSheet("drawer", () => { if (!this.el.hidden) this.close(); });
     window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !this.el.hidden) this.close(); });
   }
 
@@ -26,8 +40,10 @@ export class Drawer {
     this.body.replaceChildren();
     if (typeof html === "string") this.body.innerHTML = html;
     else this.body.append(html);
+    if (this.el.hidden) this.el.classList.remove("expanded");
     this.el.hidden = false;
     this.body.scrollTop = 0;
+    announceSheet("drawer");
     document.querySelectorAll<HTMLButtonElement>(".topbar .tb").forEach((b) => b.classList.toggle("on", b.dataset.id === id));
     return this.body;
   }

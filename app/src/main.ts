@@ -5,7 +5,7 @@ import { HexRenderer } from "./hexgl";
 import { Overlay } from "./overlay";
 import { fmtValue, localizeLenses, type Lens } from "./lenses";
 import { LANG, nf, setLang, t, tr } from "./i18n";
-import { esc } from "./ui";
+import { esc, isMobile } from "./ui";
 import { sectionName } from "./data";
 import { mountLensUI } from "./lensui";
 import { Drawer, topbarButton } from "./ui";
@@ -83,8 +83,19 @@ async function main(): Promise<void> {
     minx = Math.min(minx, world.cx[i]); maxx = Math.max(maxx, world.cx[i]);
     miny = Math.min(miny, world.cy[i]); maxy = Math.max(maxy, world.cy[i]);
   }
-  cam.fit(minx, miny, maxx, maxy);
-  window.addEventListener("resize", resize);
+  // Space taken by the top bar / bottom nav / lens panel, from the CSS variables set per breakpoint.
+  const insets = () => {
+    const cs = getComputedStyle(document.documentElement);
+    const px = (v: string) => parseFloat(cs.getPropertyValue(v)) || 0;
+    return { top: px("--top-h"), bottom: px("--bottom-h"), left: isMobile() ? 0 : 230 };
+  };
+  const fitAll = () => {
+    const ins = insets();
+    cam.fit(minx, miny, maxx, maxy, isMobile() ? 12 : 30, ins.top, ins.left, ins.bottom);
+  };
+  fitAll();
+  let touched = false; // refit on rotation until the user has moved the map themselves
+  window.addEventListener("resize", () => { resize(); if (!touched) fitAll(); });
 
   // ---- drawer, wonders, camera animation ----
   const drawer = new Drawer();
@@ -95,8 +106,13 @@ async function main(): Promise<void> {
   let anim = 0;
   const flyTo = (hex: number, zoom = 0.05) => {
     const from = { x: cam.x, y: cam.y, z: cam.zoom };
-    // keep the target left of the drawer (420 px wide)
-    const to = { x: world.cx[hex] + 210 / zoom, y: world.cy[hex], z: zoom };
+    // keep the target left of the drawer (420 px wide); on phones, above the bottom sheet (~55% of the height)
+    let to = { x: world.cx[hex] + 210 / zoom, y: world.cy[hex], z: zoom };
+    if (isMobile()) {
+      const ins = insets();
+      const sy = (ins.top + cam.height * 0.5 - ins.bottom) / 2; // middle of the strip between top bar and sheet (50dvh)
+      to = { x: world.cx[hex], y: world.cy[hex] + (sy - cam.height / 2) / zoom, z: zoom };
+    }
     const t0 = performance.now();
     const id = ++anim;
     const step = (t: number) => {
@@ -165,10 +181,14 @@ async function main(): Promise<void> {
 
   // ---- input: drag to pan, wheel/pinch to zoom ----
   const pointers = new Map<number, { x: number; y: number }>();
-  let pinchDist = 0;
   let downAt: { x: number; y: number } | null = null;
+  const pinch = () => {
+    const [a, b] = [...pointers.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
+  };
   ovCanvas.addEventListener("pointerdown", (e) => {
     downAt = { x: e.clientX, y: e.clientY };
+    touched = true;
     anim++; // cancel any camera animation
     ovCanvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -178,13 +198,16 @@ async function main(): Promise<void> {
     const prev = pointers.get(e.pointerId);
     if (prev) {
       moving();
-      if (pointers.size === 1) cam.panPixels(e.clientX - prev.x, e.clientY - prev.y);
-      prev.x = e.clientX; prev.y = e.clientY;
       if (pointers.size === 2) {
-        const [a, b] = [...pointers.values()];
-        const d = Math.hypot(a.x - b.x, a.y - b.y);
-        if (pinchDist) cam.zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, d / pinchDist);
-        pinchDist = d;
+        // two fingers: the midpoint pans and the spread zooms around it
+        const before = pinch();
+        prev.x = e.clientX; prev.y = e.clientY;
+        const after = pinch();
+        cam.panPixels(after.x - before.x, after.y - before.y);
+        if (before.d > 0) cam.zoomAt(after.x, after.y, after.d / before.d);
+      } else {
+        if (pointers.size === 1) cam.panPixels(e.clientX - prev.x, e.clientY - prev.y);
+        prev.x = e.clientX; prev.y = e.clientY;
       }
       dirty = true;
       tip.hidden = true;
@@ -210,12 +233,12 @@ async function main(): Promise<void> {
     showTip(h, e.clientX, e.clientY);
   });
   const endPointer = (e: PointerEvent) => {
-    if (e.type === "pointerup" && downAt && pointers.size === 1 && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 5) {
+    const slop = e.pointerType === "touch" ? 10 : 5; // fingers wobble more than a mouse
+    if (e.type === "pointerup" && downAt && pointers.size === 1 && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < slop) {
       onClick(e.clientX, e.clientY);
     }
     downAt = null;
     pointers.delete(e.pointerId);
-    if (pointers.size < 2) pinchDist = 0;
     if (pointers.size === 0) ovCanvas.classList.remove("dragging");
   };
   ovCanvas.addEventListener("pointerup", endPointer);
@@ -421,7 +444,8 @@ async function main(): Promise<void> {
 
 /** EN / SQ switch in the top bar. */
 function mountLangSwitch(): void {
-  const bar = document.querySelector(".topbar-actions")!;
+  // in the top bar itself (not .topbar-actions), so it stays at the top when the actions move to the bottom nav on phones
+  const bar = document.querySelector(".topbar")!;
   const box = document.createElement("div");
   box.className = "lang";
   box.title = t("Language");

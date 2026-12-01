@@ -2,6 +2,7 @@
 import type { World } from "./data";
 import { nf, t } from "./i18n";
 import { fmtValue, gradientCss, lensColors, PALETTES, type Lens, type LensScale } from "./lenses";
+import { announceSheet, isMobile, onOtherSheet } from "./ui";
 
 export interface LensState {
   lens: Lens | null;
@@ -24,6 +25,19 @@ export function mountLensUI(
   legend.hidden = true;
   document.body.append(panel, legend);
 
+  // Phones: the panel is a bottom sheet opened from a "Lenses" button in the bottom nav.
+  const toggle = document.createElement("button");
+  toggle.className = "tb lens-toggle";
+  toggle.textContent = t("Lenses");
+  const setOpen = (open: boolean) => {
+    panel.classList.toggle("open", open);
+    toggle.classList.toggle("active", open);
+    if (open) announceSheet("lenses");
+  };
+  toggle.addEventListener("click", () => setOpen(!panel.classList.contains("open")));
+  onOtherSheet("lenses", () => setOpen(false));
+  document.querySelector(".topbar-actions")?.prepend(toggle);
+
   const groups = [...new Set(lenses.map((l) => l.group))];
   const buttons = new Map<string, HTMLButtonElement>();
   for (const g of groups) {
@@ -35,7 +49,10 @@ export function mountLensUI(
       const b = document.createElement("button");
       b.className = "lens-btn";
       b.innerHTML = `<span class="sw" style="background:${gradientCss(l.palette)}"></span>${l.label}${l.level === "muni" ? ` <span class="lvl">${t("municipal")}</span>` : ""}`;
-      b.onclick = () => select(state.lens?.id === l.id ? null : l);
+      b.onclick = () => {
+        select(state.lens?.id === l.id ? null : l);
+        if (isMobile()) setOpen(false); // show the painted map
+      };
       buttons.set(l.id, b);
       panel.append(b);
     }
