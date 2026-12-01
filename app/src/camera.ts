@@ -17,11 +17,11 @@ export class Camera {
     return [(sx - this.width / 2) / this.zoom + this.x, (this.height / 2 - sy) / this.zoom + this.y];
   }
 
-  /** Fit a world box on screen, leaving `top` and `left` CSS px free for the top bar and lens panel. */
-  fit(minx: number, miny: number, maxx: number, maxy: number, pad = 30, top = 44, left = 230): void {
-    this.zoom = Math.min((this.width - left - 2 * pad) / (maxx - minx), (this.height - top - 2 * pad) / (maxy - miny));
+  /** Fit a world box on screen, leaving `top`, `left` and `bottom` CSS px free for the bars and the lens panel. */
+  fit(minx: number, miny: number, maxx: number, maxy: number, pad = 30, top = 44, left = 230, bottom = 0): void {
+    this.zoom = Math.min((this.width - left - 2 * pad) / (maxx - minx), (this.height - top - bottom - 2 * pad) / (maxy - miny));
     this.x = (minx + maxx) / 2 - left / 2 / this.zoom;
-    this.y = (miny + maxy) / 2 + top / 2 / this.zoom;
+    this.y = (miny + maxy) / 2 + (top - bottom) / 2 / this.zoom;
     this.minZoom = this.zoom * 0.6;
   }
 
