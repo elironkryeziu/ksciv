@@ -21,6 +21,10 @@ export class Overlay {
   private roads: Record<string, Path2D>;
   private cityRoads: Path2D;
   hoverLink = -1;
+  hoverMotorway = -1;
+  private motorways: Path2D[];
+  /** label anchors along each motorway (world coords), every ~12 km */
+  private shieldPts: { ref: string; x: number; y: number }[] = [];
   private munis: Path2D;
   private country: Path2D;
   private hexPath: Path2D;
@@ -40,7 +44,16 @@ export class Overlay {
     this.cities = new CityLayer(world);
     this.rivers = pathFrom(world.rivers.flatMap((r) => r.lines));
     this.cityRoads = pathFrom(world.cityRoads.links.map((l) => l.line));
-    this.roads = Object.fromEntries(Object.entries(world.roads).map(([k, v]) => [k, pathFrom(v)]));
+    this.motorways = world.roads.motorways.map((m) => pathFrom(m.lines));
+    for (const m of world.roads.motorways) {
+      const longest = [...m.lines].sort((a, b) => b.length - a.length)[0];
+      let acc = 6000;
+      for (let i = 2; i < longest.length; i += 2) {
+        acc += Math.hypot(longest[i] - longest[i - 2], longest[i + 1] - longest[i - 1]);
+        if (acc >= 12000) { this.shieldPts.push({ ref: m.ref, x: longest[i], y: longest[i + 1] }); acc = 0; }
+      }
+    }
+    this.roads = Object.fromEntries((["motorway", "trunk", "primary", "rail"] as const).map((k) => [k, pathFrom(world.roads[k])]));
     this.munis = pathFrom(world.borders.munis.flat());
     this.muniPaths = world.borders.munis.map((rings) => pathFrom(rings));
     this.country = pathFrom(world.borders.country);
@@ -92,6 +105,18 @@ export class Overlay {
       }
     }
 
+    // motorways (R6, R7) on top: dark asphalt with light verges and a yellow centre line
+    {
+      const wpx = Math.min(Math.max(4.6 * dpr, 80 * z0), 14 * dpr);
+      this.motorways.forEach((p, k) => {
+        const hov = k === this.hoverMotorway;
+        ctx.strokeStyle = hov ? "#fff3c4" : "#1e2024"; ctx.lineWidth = (wpx + (hov ? 4 : 2.5) * dpr) * px; ctx.stroke(p);
+        ctx.strokeStyle = "#e9e4d6"; ctx.lineWidth = wpx * px; ctx.stroke(p);
+        ctx.strokeStyle = "#545a63"; ctx.lineWidth = wpx * 0.78 * px; ctx.stroke(p);
+        ctx.strokeStyle = "#f2c94c"; ctx.lineWidth = Math.max(0.8 * dpr, wpx * 0.12) * px; ctx.stroke(p);
+      });
+    }
+
     ctx.strokeStyle = "rgba(70,150,220,0.95)";
     ctx.lineWidth = Math.min(Math.max(1.2 * dpr, 70 * z), 5 * dpr) * px;
     ctx.stroke(this.rivers);
@@ -135,5 +160,27 @@ export class Overlay {
     this.cities.drawSprites(ctx, cam, dpr);
     this.cities.drawIcons(ctx, cam, dpr);
     this.wonders?.drawIcons(ctx, cam);
+    this.drawShields(ctx, cam, dpr);
+  }
+
+  /** Green route shields (R6, R7) along the motorways, screen space, spaced apart. */
+  private drawShields(ctx: CanvasRenderingContext2D, cam: Camera, dpr: number): void {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const placed: [number, number][] = [];
+    const minGap = 120;
+    ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const s of this.shieldPts) {
+      const [x, y] = cam.toScreen(s.x, s.y);
+      if (x < 0 || y < 50 || x > cam.width || y > cam.height) continue;
+      if (placed.some(([px, py]) => Math.hypot(px - x, py - y) < minGap)) continue;
+      placed.push([x, y]);
+      const w = ctx.measureText(s.ref).width + 12;
+      ctx.beginPath(); ctx.roundRect(x - w / 2, y - 9, w, 18, 4);
+      ctx.fillStyle = "#1f7a3d"; ctx.fill();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = "#f2f2f2"; ctx.stroke();
+      ctx.fillStyle = "#ffffff"; ctx.fillText(s.ref, x, y + 0.5);
+    }
   }
 }

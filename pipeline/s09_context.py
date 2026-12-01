@@ -174,6 +174,25 @@ def main():
         parts = getattr(g, "geoms", [g])
         roads[kind] = [np.round(np.asarray(p.coords)[:, :2] - [x0, y0]).astype(int).ravel().tolist()
                        for p in parts if p.geom_type == "LineString" and len(p.coords) > 1]
+    # motorways by route number, with name and approximate route length. OSM maps both carriageways,
+    # so length = area of the 30 m buffer of all carriageways / 60 m (the centreline length).
+    mw = lines[(lines.kind == "motorway")].copy()
+    mw["ref"] = mw["ref"].fillna("").str.replace(" ", "")
+    routes = []
+    for ref, g in mw.groupby("ref"):
+        geom = g.geometry.intersection(border).union_all()
+        if geom.is_empty or not ref:
+            continue
+        km = geom.buffer(30).area / 60 / 1000
+        names = g["name"].dropna()
+        name = names.value_counts().index[0] if len(names) else ""
+        parts = getattr(geom.simplify(40), "geoms", [geom.simplify(40)])
+        rl = [np.round(np.asarray(p.coords)[:, :2] - [x0, y0]).astype(int).ravel().tolist()
+              for p in parts if p.geom_type == "LineString" and len(p.coords) > 1]
+        if km >= 2:   # drop stubs that only touch the border
+            routes.append({"ref": ref, "name": name, "km": round(km), "lines": rl})
+    roads["motorways"] = routes
+    log("context", "motorways: " + ", ".join(f"{r['ref']} {r['name']} ~{r['km']} km" for r in routes))
     from common import OUT, write_json
     write_json(OUT / "roads.json", roads)
 

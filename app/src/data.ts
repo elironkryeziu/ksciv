@@ -90,6 +90,7 @@ export interface Plant {
   unit: string; source: string; installedMw: number; netMw: number; year: number;
   inEroTotal: boolean; hex: number | null; precision: string; note: string | null;
 }
+export interface Motorway { ref: string; name: string; km: number; lines: number[][] }
 export interface CityLink { a: number; b: number; km: number; minutes: number; fastShare: number; straightKm: number; line: number[] }
 export interface CityRoads { links: CityLink[]; note: string; noteSq: string; speedsKmh: Record<string, number> }
 
@@ -103,7 +104,7 @@ export interface World {
   cities: City[];
   towns: Town[];
   plants: Plant[];
-  roads: Record<"motorway" | "trunk" | "primary" | "rail", number[][]>;
+  roads: Record<"motorway" | "trunk" | "primary" | "rail", number[][]> & { motorways: Motorway[] };
   cityRoads: CityRoads;
   rivers: River[];
   borders: Borders;

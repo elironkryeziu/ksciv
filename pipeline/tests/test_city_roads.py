@@ -21,3 +21,9 @@ def test_routes_are_plausible():
     for l in R:
         assert l["km"] >= l["straightKm"] * 0.98          # a road can't beat the straight line
         assert l["minutes"] > 0 and len(l["line"]) >= 4
+
+
+def test_motorways_r6_r7_present():
+    m = {r["ref"]: r for r in json.loads((OUT / "roads.json").read_text())["motorways"]}
+    assert {"R6", "R7"} <= set(m)
+    assert all(m[k]["km"] > 40 and m[k]["lines"] for k in ("R6", "R7"))

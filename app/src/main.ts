@@ -160,6 +160,13 @@ async function main(): Promise<void> {
       return;
     }
     const [wx, wy] = cam.toWorld(e.clientX, e.clientY);
+    const mw = motorwayAt(e.clientX, e.clientY);
+    if (mw !== overlay.hoverMotorway) { overlay.hoverMotorway = mw; dirty = true; }
+    if (mw >= 0) {
+      if (overlay.hoverLink !== -1) { overlay.hoverLink = -1; dirty = true; }
+      showMotorwayTip(mw, e.clientX, e.clientY);
+      return;
+    }
     const link = linkAt(e.clientX, e.clientY);
     if (link !== overlay.hoverLink) { overlay.hoverLink = link; dirty = true; }
     if (link >= 0) { showLinkTip(link, e.clientX, e.clientY); return; }
@@ -184,6 +191,7 @@ async function main(): Promise<void> {
   ovCanvas.addEventListener("pointercancel", endPointer);
   ovCanvas.addEventListener("pointerleave", () => {
     overlay.hoverLink = -1;
+    overlay.hoverMotorway = -1;
     hover = -1; overlay.cities.hoverMuni = -1; tip.hidden = true; dirty = true;
   });
   ovCanvas.addEventListener("wheel", (e) => {
@@ -202,6 +210,44 @@ async function main(): Promise<void> {
     }
     const muni = overlay.cities.cityAt(cam, sx, sy);
     if (muni >= 0) showCity(muni);
+  }
+
+  /** Distance in px from a screen point to a polyline in world coords. */
+  function distTo(L: number[], sx: number, sy: number): number {
+    let best = Infinity;
+    let [ax, ay] = cam.toScreen(L[0], L[1]);
+    for (let i = 2; i < L.length; i += 2) {
+      const [bx, by] = cam.toScreen(L[i], L[i + 1]);
+      const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy || 1;
+      const tt = Math.max(0, Math.min(1, ((sx - ax) * dx + (sy - ay) * dy) / len2));
+      best = Math.min(best, Math.hypot(sx - (ax + tt * dx), sy - (ay + tt * dy)));
+      ax = bx; ay = by;
+    }
+    return best;
+  }
+
+  /** Motorway under the pointer (within 7 px), or -1. */
+  function motorwayAt(sx: number, sy: number): number {
+    let best = -1, bestD = 7;
+    world.roads.motorways.forEach((m, k) => {
+      for (const L of m.lines) {
+        const d = distTo(L, sx, sy);
+        if (d < bestD) { bestD = d; best = k; }
+      }
+    });
+    return best;
+  }
+
+  function showMotorwayTip(k: number, sx: number, sy: number): void {
+    const m = world.roads.motorways[k];
+    tip.innerHTML = `<div class="tip-title">${esc(m.ref)} · ${tr("Motorway", "Autostrada")}</div>
+      <div class="tip-sub">${esc(m.name)}</div>
+      <table><tr><td>${tr("Length in Kosovo (approx.)", "Gjatësia në Kosovë (përafërsisht)")}</td><td>≈ ${m.km} km</td></tr></table>
+      <div class="tip-src">© OpenStreetMap (highway=motorway, ref=${esc(m.ref)})</div>`;
+    tip.hidden = false;
+    const r = tip.getBoundingClientRect();
+    tip.style.left = `${Math.min(sx + 16, window.innerWidth - r.width - 8)}px`;
+    tip.style.top = `${Math.min(sy + 16, window.innerHeight - r.height - 8)}px`;
   }
 
   /** City road under the pointer (within 6 px), or -1. */
