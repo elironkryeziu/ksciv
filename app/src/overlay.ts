@@ -31,6 +31,7 @@ export class Overlay {
   readonly cities: CityLayer;
   muniLens = false;
   highlightMuni = -1;
+  selectedHex = -1;
   private muniPaths: Path2D[];
   wonders: WonderLayer | null = null;
 
@@ -149,6 +150,14 @@ export class Overlay {
     }
     this.wonders?.drawArea(ctx, cam, dpr);
 
+    if (this.selectedHex >= 0) {
+      ctx.save();
+      ctx.translate(this.world.cx[this.selectedHex], this.world.cy[this.selectedHex]);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 3.5 * dpr * px;
+      ctx.stroke(this.hexPath);
+      ctx.restore();
+    }
     if (hover >= 0) {
       ctx.save();
       ctx.translate(this.world.cx[hover], this.world.cy[hover]);

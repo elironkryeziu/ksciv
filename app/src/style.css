@@ -230,3 +230,16 @@ ul.notes2 { padding-left: 18px; margin: 4px 0; } ul.notes2 li { margin: 3px 0; c
 .lang { display: flex; margin-left: 6px; border: 1px solid #5a4a28; border-radius: 4px; overflow: hidden; }
 .lang button { font: inherit; font-size: 12px; padding: 5px 8px; background: #1c2630; color: var(--muted); border: none; cursor: pointer; }
 .lang button.on { background: linear-gradient(#3d4b2a, #2a3320); color: #fff; }
+
+/* municipality view */
+.go-city { width: 100%; margin: 6px 0 4px; padding: 7px 10px; font: inherit; font-size: 13px; color: #fff3cf; text-align: left;
+  background: linear-gradient(#34475f, #1c2a3a); border: 1px solid var(--gold); border-radius: 5px; cursor: pointer; }
+.go-city:hover { background: linear-gradient(#3d5573, #22344a); }
+.tile-card { margin: 8px 0; padding: 8px 10px; background: rgba(0,0,0,.25); border: 1px solid #4a3f28; border-radius: 5px; }
+.tile-h { color: var(--gold); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+.tile-terrain { color: #fff3cf; margin: 2px 0 6px; }
+.tile-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; text-align: center; }
+.tile-grid b { display: block; font-size: 13px; color: #f1e6c6; font-variant-numeric: tabular-nums; }
+.tile-grid span { font-size: 10px; color: var(--muted); }
+.stack { display: flex; height: 10px; border-radius: 3px; overflow: hidden; margin: 4px 0 3px; }
+.stack-legend { display: flex; gap: 12px; font-size: 11.5px; color: #b8d38a; margin-bottom: 4px; }

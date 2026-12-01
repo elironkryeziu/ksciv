@@ -14,6 +14,8 @@ export interface CityViewData {
     culture: { value: number; unit: string; rank: number; wonders: { name: string; nameSq?: string; kind: string; rank: number; qid: string }[] };
     hospitals: number;
     protectedHa: number;
+    roadsKm: { motorway: number; trunk: number; primary: number; rail: number };
+    protectedNames: string[];
   }[];
   settlements: { m: number; n: string; sr: string | null; p: number | null; h: number | null; loc: string }[];
   universityNames: Record<string, string[]>;

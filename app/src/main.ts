@@ -14,6 +14,7 @@ import { openCityView, type CityViewData } from "./cityview";
 import { openAdvisors, type Advisor } from "./advisors";
 import { buildColumns, openExplorer } from "./explorer";
 import { openHelp, type SourcesFile } from "./help";
+import { openMuniView } from "./munview";
 
 const BASE_LABEL = ["Grassland", "Plains (cropland)", "Marsh", "Rocky", "Lake"].map((s) => t(s));
 const RELIEF_LABEL = ["", "Hills", "Mountains"].map((s) => (s ? t(s) : s));
@@ -106,8 +107,18 @@ async function main(): Promise<void> {
   const cityData = await (await fetch(`${import.meta.env.BASE_URL}data/cityview.json`)).json() as CityViewData;
   overlay.cities.yields = cityData.munis.map((y) => ({ food: y.food.value, production: y.production.value,
     gold: y.gold.value, science: y.science.value, culture: y.culture.value }));
+  const showMuni = (muni: number, hex: number) => {
+    overlay.cities.selectedMuni = -1;
+    overlay.highlightMuni = muni;
+    overlay.selectedHex = hex;
+    drawer.onClose = () => { overlay.highlightMuni = -1; overlay.selectedHex = -1; dirty = true; };
+    openMuniView(drawer, world, cityData, lenses, muni, hex, { openCity: (m) => showCity(m) });
+    dirty = true;
+  };
   const showCity = (muni: number, fly = true) => {
     overlay.cities.selectedMuni = muni;
+    overlay.highlightMuni = -1;
+    overlay.selectedHex = -1;
     drawer.onClose = () => { overlay.cities.selectedMuni = -1; dirty = true; };
     openCityView(drawer, world, cityData, muni);
     if (fly) flyTo(world.cities.find((c) => c.muni === muni)!.hex, Math.max(cam.zoom, 0.03));
@@ -208,8 +219,12 @@ async function main(): Promise<void> {
       openWonders(drawer, world, wonders, flyTo, redraw);
       return;
     }
+    // city tile or banner -> City View; anywhere else on the map -> Municipality View
     const muni = overlay.cities.cityAt(cam, sx, sy);
-    if (muni >= 0) showCity(muni);
+    if (muni >= 0) { showCity(muni); return; }
+    const [wx, wy] = cam.toWorld(sx, sy);
+    const h = hexAt(world, wx, wy);
+    if (h >= 0) showMuni(world.hex.muni[h], h);
   }
 
   /** Distance in px from a screen point to a polyline in world coords. */

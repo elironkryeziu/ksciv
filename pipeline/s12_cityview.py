@@ -60,6 +60,9 @@ def main():
                         "universities": int(uni[i])},
             "culture": {"value": int(her_n[i]), "unit": "listed heritage sites", "wonders": won_by.get(i, [])},
             "hospitals": int(hosp[i]), "protectedHa": round(float(prot[i])),
+            # territory (Municipality View): km of OSM motorway/trunk/primary/rail and protected areas by name
+            "roadsKm": {k: round(float(ctx.loc[hex_muni == i, f"{k}_km"].sum()), 1) for k in ("motorway", "trunk", "primary", "rail")},
+            "protectedNames": sorted({n for n in ctx.protected_name[hex_muni == i].dropna()}),
         })
     for key in ("food", "production", "gold", "science", "culture"):
         order = sorted(rows, key=lambda r: -(r[key]["value"] or 0))
