@@ -13,7 +13,7 @@ export function mountLensUI(
   w: World,
   lenses: Lens[],
   onChange: (colors: Float32Array | null, state: LensState) => void,
-): LensState {
+): { state: LensState; select: (id: string | null) => void } {
   const state: LensState = { lens: null, values: null, scale: null };
   const panel = document.createElement("nav");
   panel.className = "lens-panel";
@@ -90,7 +90,7 @@ export function mountLensUI(
     if (e.key === "Escape") select(null);
     if (e.key.toLowerCase() === "l" && !(e.target instanceof HTMLInputElement)) panel.classList.toggle("collapsed");
   });
-  (window as unknown as Record<string, unknown>).__lens = (id: string | null, g?: string) =>
-    select(id ? lenses.find((l) => l.id === id) ?? null : null, g);
-  return state;
+  const selectById = (id: string | null, g?: string) => select(id ? lenses.find((l) => l.id === id) ?? null : null, g);
+  (window as unknown as Record<string, unknown>).__lens = selectById;
+  return { state, select: (id) => selectById(id) };
 }

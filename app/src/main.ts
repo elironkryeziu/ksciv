@@ -8,6 +8,7 @@ import { mountLensUI } from "./lensui";
 import { Drawer, topbarButton } from "./ui";
 import { openWonders, WonderLayer } from "./wonders";
 import { openCityView, type CityViewData } from "./cityview";
+import { openAdvisors, type Advisor } from "./advisors";
 
 const BASE_LABEL = ["Grassland", "Plains (cropland)", "Marsh", "Rocky", "Lake"];
 const RELIEF_LABEL = ["", "Hills", "Mountains"];
@@ -31,7 +32,7 @@ async function main(): Promise<void> {
   const hexR = new HexRenderer(glCanvas, world);
   const overlay = new Overlay(ovCanvas, world);
   const lenses = await (await fetch(`${import.meta.env.BASE_URL}data/lenses.json`)).json() as Lens[];
-  const lensState = mountLensUI(world, lenses, (colors, st) => {
+  const { state: lensState, select: selectLens } = mountLensUI(world, lenses, (colors, st) => {
     hexR.setLens(colors);
     overlay.muniLens = st.lens?.level === "muni";
     dirty = true;
@@ -86,6 +87,13 @@ async function main(): Promise<void> {
   };
   const showWonders = () => drawer.current === "wonders" ? drawer.close() : openWonders(drawer, world, wonders, flyTo, redraw);
   topbarButton("wonders", "Wonders", "W", showWonders);
+  const advisors = await (await fetch(`${import.meta.env.BASE_URL}data/advisors.json`)).json() as Advisor[];
+  const showAdvisors = () => drawer.current === "advisors" ? drawer.close()
+    : openAdvisors(drawer, advisors, (lens, hex) => {
+      if (lens) selectLens(lens);
+      if (hex !== null) flyTo(hex, 0.03);
+    });
+  topbarButton("advisors", "Advisors", "A", showAdvisors);
   const cityData = await (await fetch(`${import.meta.env.BASE_URL}data/cityview.json`)).json() as CityViewData;
   const showCity = (muni: number, fly = true) => {
     overlay.cities.selectedMuni = muni;
@@ -244,6 +252,7 @@ async function main(): Promise<void> {
   (window as unknown as Record<string, unknown>).__open = (id: string, arg?: number) => {
     if (id === "wonders") showWonders();
     if (id === "city") showCity(arg ?? 0);
+    if (id === "advisors") showAdvisors();
   };
   (window as unknown as Record<string, unknown>).__redraw = () => { dirty = true; };
 }
