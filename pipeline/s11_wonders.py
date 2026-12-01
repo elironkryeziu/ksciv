@@ -3,13 +3,13 @@
 Natural wonders: candidates in pipeline/curated/wonder_candidates_natural.csv (the two national
 parks, the user-named landmarks Gazivoda/Ujman Lake and Rugova Canyon, and protected areas with a
 Wikidata article). Cultural ("world") wonders: every component of the UNESCO site plus every
-Wikidata heritage item in Kosovo with >= 15 Wikipedia language editions (sitelinks). The parent
-item "Medieval Monuments in Kosovo" (Q1982106) is excluded so its components are not counted twice.
+Wikidata heritage item in Kosova with >= 15 Wikipedia language editions (sitelinks). The parent
+item "Medieval Monuments in Kosova" (Q1982106) is excluded so its components are not counted twice.
 
 Score (shown in the app with its parts):
   tier          UNESCO World Heritage component 3, national park 2, other protected area / landmark /
                 listed heritage 1. Tier follows the legal category, not the OSM boundary tag.
-  size          natural only: log10(area in ha inside Kosovo + 1); 0 when OSM maps it as a line
+  size          natural only: log10(area in ha inside Kosova + 1); 0 when OSM maps it as a line
   fame          Wikidata sitelinks / 10
   score = tier + size + fame. Natural and cultural wonders are ranked separately.
 """

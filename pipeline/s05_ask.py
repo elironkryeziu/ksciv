@@ -1,4 +1,4 @@
-"""Step 5: Kosovo Agency of Statistics (ASK) tables via the askdata PxWeb API.
+"""Step 5: Kosova Agency of Statistics (ASK) tables via the askdata PxWeb API.
 
 Municipal population uses ASK's 2024 census tables "with estimation" (decision 2026-12-01):
 ASK adds estimates for Leposaviq, Zubin Potok, Zveçan and North Mitrovica, where enumeration

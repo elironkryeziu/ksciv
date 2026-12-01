@@ -133,7 +133,7 @@ export function openCityView(drawer: Drawer, w: World, cv: CityViewData, muniId:
       <li>Ari është vlerësim i modeluar (Kosova nuk publikon BPV komunale). Totali për të 38 komunat = BPV e ASK 2024 €${dec(totalGold)} mld.</li>
       <li>${m.settlements - m.settlementsLocated} vendbanim(e) nuk u vendosën dot në hartë.</li>` : `
       <li>Population: ASK Census 2024${m.askEstimate ? " (ASK estimate, low enumeration)" : ""}. Settlements: ASK 2024 settlement tables.</li>
-      <li>Gold is a modelled estimate (Kosovo publishes no municipal GDP). Total for all 38 municipalities = ASK 2024 GDP €${totalGold}bn.</li>
+      <li>Gold is a modelled estimate (Kosova publishes no municipal GDP). Total for all 38 municipalities = ASK 2024 GDP €${totalGold}bn.</li>
       <li>${m.settlements - m.settlementsLocated} settlement(s) could not be placed on the map.</li>`}
     </ul>`;
   drawer.open("city", `${esc(m.nameSq)} <small>${t("City View")}</small>`, html);

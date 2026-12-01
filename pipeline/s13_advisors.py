@@ -45,7 +45,7 @@ def main():
     top = max(munis, key=lambda m: m["gold"])
     s1, s2 = top["gold"] / gold_tot, top["pop"] / pop_tot
     add("economy",
-        f"{top['nameSq']} produces an estimated {p_en(s1)} of Kosovo's 2024 GDP ({eur_en(top['gold'])}) with {p_en(s2)} of its people.",
+        f"{top['nameSq']} produces an estimated {p_en(s1)} of Kosova's 2024 GDP ({eur_en(top['gold'])}) with {p_en(s2)} of its people.",
         f"{top['nameSq']} prodhon rreth {p_sq(s1)} të BPV-së së Kosovës për 2024 ({eur_sq(top['gold'])}, vlerësim) me {p_sq(s2)} të popullsisë.",
         "Gold model (estimate) · ASK Census 2024", "gold", seat_hex(top["id"]))
     k0, v0 = max(((k, v) for k, v in gdp.items() if len(k) == 1), key=lambda kv: kv[1])
@@ -105,12 +105,12 @@ def main():
     # ---- Culture ----
     hm = her.assign(m=hexes.muni.to_numpy()[her.hex.to_numpy()]).groupby("m").size().sort_values(ascending=False)
     add("culture",
-        f"Wikidata lists {len(her)} sites with a heritage designation in Kosovo. The most are in {name(int(hm.index[0]))} ({int(hm.iloc[0])}).",
+        f"Wikidata lists {len(her)} sites with a heritage designation in Kosova. The most are in {name(int(hm.index[0]))} ({int(hm.iloc[0])}).",
         f"Wikidata rendit {len(her)} vende me status trashëgimie në Kosovë. Më së shumti janë në {name(int(hm.index[0]))} ({int(hm.iloc[0])}).",
         "Wikidata P1435 (CC0)", "heritage", seat_hex(int(hm.index[0])))
     un = sorted([w for w in wonders if w["category"] == "unesco"], key=lambda w: w["rank"])
     add("culture",
-        f"{len(un)} components of a UNESCO World Heritage site are in Kosovo: {', '.join(w['nameEn'] for w in un)}.",
+        f"{len(un)} components of a UNESCO World Heritage site are in Kosova: {', '.join(w['nameEn'] for w in un)}.",
         f"{len(un)} pjesë të një vendi të Trashëgimisë Botërore të UNESCO-s janë në Kosovë: {', '.join(w['nameSq'] or w['nameEn'] for w in un)}.",
         "Wikidata P1435", "heritage", un[0]["hex"])
     nw = min((w for w in wonders if w["kind"] == "natural"), key=lambda w: w["rank"])
@@ -143,7 +143,7 @@ def main():
         f"{len(unl)} njësi të vogla prodhuese ({um:.0f} MW neto) nuk u gjetën në hartë dhe vetëm janë listuar.",
         "ERO 2025 · OpenStreetMap")
     add("infrastructure",
-        f"OpenStreetMap maps {ctx.motorway_km.sum():.0f} km of motorway, {ctx.trunk_km.sum():.0f} km of trunk road and {ctx.rail_km.sum():.0f} km of railway in Kosovo.",
+        f"OpenStreetMap maps {ctx.motorway_km.sum():.0f} km of motorway, {ctx.trunk_km.sum():.0f} km of trunk road and {ctx.rail_km.sum():.0f} km of railway in Kosova.",
         f"OpenStreetMap ka {ctx.motorway_km.sum():.0f} km autostradë, {ctx.trunk_km.sum():.0f} km rrugë magjistrale dhe {ctx.rail_km.sum():.0f} km hekurudhë në Kosovë.",
         "OpenStreetMap", "transport")
     mh = int(econ.mine_ha.idxmax())
@@ -155,7 +155,7 @@ def main():
     # ---- Environment ----
     area = (np.sqrt(3) / 2 * 1.5 ** 2) * hexes.inside_frac.to_numpy()
     prot = float((ctx.protected_share.to_numpy() * area).sum() / area.sum())
-    add("environment", f"Protected areas mapped in OpenStreetMap cover {p_en(prot)} of Kosovo.",
+    add("environment", f"Protected areas mapped in OpenStreetMap cover {p_en(prot)} of Kosova.",
         f"Zonat e mbrojtura në OpenStreetMap mbulojnë {p_sq(prot)} të Kosovës.", "OpenStreetMap", "protected")
     forest = float((hexes.lc_tree.to_numpy() * area).sum() / area.sum())
     add("environment", f"Tree cover is {p_en(forest)} of the land.", f"Mbulesa me drunj është {p_sq(forest)} e tokës.",
@@ -178,7 +178,7 @@ def main():
 
     # ---- Demography ----
     enum = sum(m["popEnumerated"] for m in munis)
-    add("demography", f"Kosovo's 2024 population is {n_en(pop_tot)} (ASK, with estimation). The census counted {n_en(enum)}.",
+    add("demography", f"Kosova's 2024 population is {n_en(pop_tot)} (ASK, with estimation). The census counted {n_en(enum)}.",
         f"Popullsia e Kosovës në 2024 është {n_sq(pop_tot)} (ASK, me vlerësim). Regjistrimi numëroi {n_sq(enum)}.",
         "ASK Census 2024", "population")
     old = max(ok, key=lambda m: m["age"]["65+"] / m["pop"])

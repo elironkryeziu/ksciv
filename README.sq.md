@@ -1,4 +1,4 @@
-# Kosovo Civ (shqip)
+# Kosova Civ (shqip)
 
 Një hartë e Kosovës në stilin e lojës Civilization, e ndërtuar nga të dhëna publike reale. Është faqe statike pa server:
 çdo numër llogaritet paraprakisht nga procesi në Python dhe ruhet në `public/data/`.

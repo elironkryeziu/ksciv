@@ -12,14 +12,14 @@ SOURCES = [
      "used": "elevation, slope, hills and mountains"},
     {"id": "worldcover", "name": "ESA WorldCover 10 m v200", "publisher": "ESA WorldCover consortium", "year": "2021",
      "licence": "CC BY 4.0", "url": "https://esa-worldcover.org/", "used": "terrain, forest, cropland, built-up; flood land mask"},
-    {"id": "osm", "name": "OpenStreetMap (Geofabrik Kosovo extract)", "publisher": "© OpenStreetMap contributors", "year": "Dec 2026",
+    {"id": "osm", "name": "OpenStreetMap (Geofabrik Kosova extract)", "publisher": "© OpenStreetMap contributors", "year": "Dec 2026",
      "licence": "ODbL 1.0", "url": "https://download.geofabrik.de/europe/kosovo.html",
      "used": "rivers, settlement locations, Serbian names, buildings, mines, plant locations, roads, rail, city-to-city road routes, protected areas, universities, hospitals"},
     {"id": "ask-census", "name": "ASK Census 2024 tables (tab04census, census2024_04/05/52/63, tabcensusedu3, lc13ensus, PopEF01–38)",
-     "publisher": "Kosovo Agency of Statistics (askdata.rks-gov.net)", "year": "2024",
+     "publisher": "Kosova Agency of Statistics (askdata.rks-gov.net)", "year": "2024",
      "licence": "ASK terms of use (attribution; terms not yet confirmed)", "url": "https://askdata.rks-gov.net/",
      "used": "population, age, education, households, jobs by sector, settlements, neutral ethnicity table"},
-    {"id": "ask-gdp", "name": "ASK GDP by economic activity, current prices (gdp09)", "publisher": "Kosovo Agency of Statistics",
+    {"id": "ask-gdp", "name": "ASK GDP by economic activity, current prices (gdp09)", "publisher": "Kosova Agency of Statistics",
      "year": "2024", "licence": "ASK terms of use (attribution; terms not yet confirmed)", "url": "https://askdata.rks-gov.net/",
      "used": "gold total (€10.35bn) and sector value added"},
     {"id": "wb", "name": "World Bank WDI NY.GDP.MKTP.CN", "publisher": "World Bank", "year": "2024", "licence": "CC BY 4.0",
@@ -75,7 +75,7 @@ MISSING_SQ = [
 ]
 
 ESTIMATED = [
-    "Gold (GDP by hex and municipality) is a modelled estimate. Kosovo publishes no municipal GDP.",
+    "Gold (GDP by hex and municipality) is a modelled estimate. Kosova publishes no municipal GDP.",
     "Population of Leposaviq, Zubin Potok, Zveçan and North Mitrovica is ASK's estimate. The census enumerated far fewer people there.",
     "Population per hex is placed from settlements and OSM building counts (dasymetric mapping).",
     "Districts are derived from census job specialisation (location quotients).",
@@ -83,7 +83,7 @@ ESTIMATED = [
 ]
 MISSING = [
     "Municipal GDP: not published, so it is estimated (see above).",
-    "WDPA / Protected Planet: no downloadable Kosovo extract was found, so OpenStreetMap protected areas are used.",
+    "WDPA / Protected Planet: no downloadable Kosova extract was found, so OpenStreetMap protected areas are used.",
     "Business register: ASK publishes new registrations by municipality, but the stock of businesses only by region. Not used.",
     "Municipal budgets, the official heritage list (Ministry of Culture) and the official university list: not verified, not used.",
     "23 small generating units (about 82 MW net) could not be located and are listed only.",

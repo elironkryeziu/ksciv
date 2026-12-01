@@ -4,7 +4,7 @@ How each number is derived. The sources themselves are listed in [../SOURCES.md]
 
 ## Method notes
 
-- **Hex grid:** pointy-top hexes, 1.5 km flat-to-flat, in UTM 34N (EPSG:32634), 5,585 tiles. A hex is in Kosovo if its
+- **Hex grid:** pointy-top hexes, 1.5 km flat-to-flat, in UTM 34N (EPSG:32634), 5,585 tiles. A hex is in Kosova if its
   centre is inside the geoBoundaries ADM0 polygon.
 - **Terrain rules:** see the `pipeline/s03_terrain.py` docstring.
 - **Population (decision of 2026-12-01):** municipal totals are ASK's "with estimation" figures (national 1,602,515).
@@ -13,7 +13,7 @@ How each number is derived. The sources themselves are listed in [../SOURCES.md]
   enumerated people) were matched to OSM place nodes: 1,318 exact, 68 fuzzy, 1 curated alias. The rest, about 4%
   of the population, is spread by building count and marked "≈" in the tooltip.
   Curated exceptions: `pipeline/curated/settlement_aliases.csv`.
-- **Gold (estimate):** see the `pipeline/s07_economy.py` docstring. Kosovo publishes no GDP by municipality.
+- **Gold (estimate):** see the `pipeline/s07_economy.py` docstring. Kosova publishes no GDP by municipality.
   The national 2024 GDP is spread by sector employment and spatial proxies, and the total equals GDP exactly (tested).
 - **Gold, real estate (NACE L):** split by 2024 census households instead of jobs, because this section is mostly
   imputed rent on owner-occupied dwellings.
