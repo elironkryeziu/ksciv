@@ -1,7 +1,7 @@
 """Step 15: roads that connect the cities, routed on the real OpenStreetMap road network.
 
 1. Graph: every OSM way with highway=motorway|trunk|primary|secondary|tertiary|unclassified (and their
-   _link ramps) that touches Kosovo (border + 2 km); nodes are OSM nodes, so junctions are exact.
+   _link ramps) that touches Kosova (border + 2 km); nodes are OSM nodes, so junctions are exact.
    Edge cost = travel time at an assumed speed per road class (km/h, stated here, not measured):
        motorway 110 · trunk 80 · primary 70 · secondary 60 · tertiary 50 · unclassified 40 · *_link 50
    The fastest route therefore prefers motorways, as a driver would.
@@ -9,7 +9,7 @@
    (neighbouring cities), plus each city's nearest neighbour so that every city is linked.
 3. Each pair is routed with Dijkstra. A link whose road route is more than 1.8x the straight-line
    distance (e.g. around a mountain range) is dropped unless it is a city's only link. Pairs with no
-   road inside Kosovo are left unlinked. the route's real length (km), estimated minutes and the share
+   road inside Kosova are left unlinked. the route's real length (km), estimated minutes and the share
    of motorway/trunk are published. Routes are simplified (25 m) for drawing.
 Output: public/data/cityroads.json
 """

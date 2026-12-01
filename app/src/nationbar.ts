@@ -54,7 +54,7 @@ export function nationalStats(w: World, cv: CityViewData): Stat[] {
       def: tr("People working in manufacturing.", "Të punësuar në industrinë përpunuese."),
       src: tr("ASK Census 2024, jobs by sector", "Regjistrimi ASK 2024, vendet e punës sipas sektorëve") },
     { id: "gold", icon: "coins", color: "#e9c45c", label: tr("Gold", "Ari"), per: M.map((m) => m.gold), fmt: fmtEur,
-      def: tr("GDP in 2024. The national total is ASK's figure; the split by municipality is a modelled estimate, because Kosovo publishes no municipal GDP.",
+      def: tr("GDP in 2024. The national total is ASK's figure; the split by municipality is a modelled estimate, because Kosova publishes no municipal GDP.",
         "BPV në 2024. Totali kombëtar është shifra e ASK; ndarja sipas komunave është vlerësim i modeluar, sepse Kosova nuk publikon BPV komunale."),
       src: tr("ASK GDP 2024 (gdp09)", "BPV ASK 2024 (gdp09)") },
     { id: "science", icon: "flask", color: "#6fb0e8", label: tr("Science", "Shkenca"), per: Y.map((y) => y.science.value), fmt: compact,
@@ -76,8 +76,8 @@ const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 export function mountNationBar(w: World, cv: CityViewData, h: NationBarHandlers): void {
   const bar = document.querySelector<HTMLElement>(".topbar")!;
   const brand = bar.querySelector<HTMLElement>(".brand")!;
-  brand.innerHTML = `<span class="emblem">${icon("star")}</span>KOSOVO`;
-  brand.title = tr("Kosovo on a 1.5 km hex grid, built from public data", "Kosova në një rrjet gjashtëkëndëshash 1,5 km, e ndërtuar nga të dhëna publike");
+  brand.innerHTML = `<span class="emblem">${icon("star")}</span>KOSOVA`;
+  brand.title = tr("Kosova on a 1.5 km hex grid, built from public data", "Kosova në një rrjet gjashtëkëndëshash 1,5 km, e ndërtuar nga të dhëna publike");
   bar.querySelector(".sub")?.remove();
 
   // ---- yields ----

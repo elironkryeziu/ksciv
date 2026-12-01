@@ -1,6 +1,6 @@
 """Step 7: power plants, mines, night lights, the GOLD estimate and districts.
 
-GOLD = an ESTIMATE of where Kosovo's 2024 GDP is produced. Kosovo does not publish GDP by
+GOLD = an ESTIMATE of where Kosova's 2024 GDP is produced. Kosova does not publish GDP by
 municipality; this model spreads the national figure with documented proxies:
 
   1. For each NACE section s, take 2024 gross value added GVA_s (ASK gdp09, current prices).
@@ -103,7 +103,7 @@ def main():
         geom = None
         if u.locate_by == "osm":
             geom = refs.geometry.get(u.locate_ref)
-        elif u.locate_by == "settlement":   # ASK settlement located in step 6; only names unique in Kosovo
+        elif u.locate_by == "settlement":   # ASK settlement located in step 6; only names unique in Kosova
             c = sett[(sett.key == norm(u.locate_ref)) & sett.x.notna()]
             geom = shapely.Point(c.x.iloc[0], c.y.iloc[0]) if len(c) == 1 else None
         elif u.locate_by == "municipality":

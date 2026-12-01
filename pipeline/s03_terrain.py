@@ -1,7 +1,7 @@
 """Step 3: terrain for every hex from Copernicus DEM GLO-30, ESA WorldCover 2021 and OSM rivers.
 
 Method: build one 30 m analysis raster in UTM 34N covering the grid, rasterise hex ids
-(clipped to the border, so edge hexes only count land inside Kosovo), then use bincount
+(clipped to the border, so edge hexes only count land inside Kosova), then use bincount
 for per-hex statistics.
 
 Terrain rules (documented here and in SOURCES.md, values printed by the pipeline):
@@ -78,7 +78,7 @@ def main():
     transform, shape = target_grid(hexes)
     n = len(hexes)
 
-    # Hex id raster (id+1; 0 = outside Kosovo)
+    # Hex id raster (id+1; 0 = outside Kosova)
     clipped = hexes.geometry.intersection(border)
     hid = rasterize(((g, i + 1) for i, g in enumerate(clipped)), out_shape=shape,
                     transform=transform, fill=0, dtype="int32")

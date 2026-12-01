@@ -121,14 +121,14 @@ export class Almanac {
     const w = this.w;
     const link = (id: string, label: string) => `<a href="#" data-go="${id}"><i>${label}</i></a>`;
     return tr(`
-      <p>This is the real Kosovo, drawn like a strategy game. Nothing is invented: every tile, city and number comes from public data, listed under ${link("sources", "Sources")}.</p>
+      <p>This is the real Kosova, drawn like a strategy game. Nothing is invented: every tile, city and number comes from public data, listed under ${link("sources", "Sources")}.</p>
       <h2>How it's built</h2>
-      <p>Kosovo is projected (UTM zone 34N) and cut into ${nf(w.hex.count)} hexes, each 1.5 km across. Each hex belongs to the municipality under its centre.
+      <p>Kosova is projected (UTM zone 34N) and cut into ${nf(w.hex.count)} hexes, each 1.5 km across. Each hex belongs to the municipality under its centre.
       Terrain comes from 30 m elevation and land-cover samples inside each hex (rules under ${link("terrain", "Terrain")}).</p>
       <p><b>Cities</b> are the ${w.munis.length} municipalities, each placed at its seat. Their numbers cover the whole municipality, not just the town.
       Smaller towns and villages are the census settlements, placed on their OpenStreetMap location.</p>
       <p><b>Yields</b> are measured quantities, not game formulas: food is cropland, production is manufacturing workers, and so on (see ${link("yields", "Yields")}).
-      Gold is the one modelled estimate, because Kosovo publishes no GDP by municipality.</p>
+      Gold is the one modelled estimate, because Kosova publishes no GDP by municipality.</p>
       <p>Place names are shown in Albanian and Serbian, the two official languages. Switch the interface language with EN / SQ in the top bar.</p>
       <h2>Controls</h2>
       <p>Drag to pan · scroll or pinch to zoom · click a city banner for City View, anywhere else for Municipality View ·

@@ -1,7 +1,7 @@
 """Step 2: municipalities + the hex grid.
 
 Grid: pointy-top hexes, 1.5 km flat-to-flat, in UTM 34N, laid out in "odd-r" offset rows
-(odd rows shifted right by half a hex). A hex belongs to Kosovo if its centre lies inside the
+(odd rows shifted right by half a hex). A hex belongs to Kosova if its centre lies inside the
 geoBoundaries ADM0 polygon. Each hex is assigned to the municipality containing its centre
 (nearest municipality for the few centres that fall in sliver gaps between ADM2 polygons).
 
