@@ -1,6 +1,6 @@
 # Kosovo Civ — Phase 0 plan
 
-Status: **waiting for approval**. No app code has been written. All facts below come
+Status: **approved 2026-12-01**. All facts below come
 from files that were downloaded and opened (scripts in `pipeline/ask_tree.py`,
 `pipeline/ask_fetch.py`, `pipeline/osm_survey.py`), checked on 2026-12-01.
 
@@ -90,3 +90,11 @@ render easily in a single WebGL draw call.
 - OSM (ODbL) means the derived hex data must be published under ODbL with attribution.
 - GEM seismic is CC BY-NC-SA, so the site must stay non-commercial, or the seismic layer gets dropped.
 - ASK reuse terms still need confirming.
+
+## 5. Decisions (2026-12-01)
+
+1. **Population:** municipal totals use ASK's "with estimation" tables (`tab04census` / `census2024_63`, national total 1,602,515).
+   Leposaviq, Zubin Potok, Zveçan and North Mitrovica are flagged as "ASK estimate". Their age, education, employment and
+   settlement breakdowns are enumerated-only and are shown hatched as low coverage.
+2. **Hex grid:** 1.5 km flat-to-flat, pointy-top, UTM 34N, 5,591 tiles.
+3. **Night lights:** harmonised DMSP/VIIRS 2024 (figshare 9828827, CC BY 4.0).

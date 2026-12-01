@@ -1,0 +1,163 @@
+import "./style.css";
+import { Camera } from "./camera";
+import { hexAt, loadWorld, type World } from "./data";
+import { HexRenderer } from "./hexgl";
+import { Overlay } from "./overlay";
+
+const BASE_LABEL = ["Grassland", "Plains (cropland)", "Marsh", "Rocky", "Lake"];
+const RELIEF_LABEL = ["", "Hills", "Mountains"];
+
+async function main(): Promise<void> {
+  const glCanvas = document.querySelector<HTMLCanvasElement>("#map")!;
+  const ovCanvas = document.querySelector<HTMLCanvasElement>("#overlay")!;
+  const tip = document.querySelector<HTMLDivElement>("#tip")!;
+  const status = document.querySelector<HTMLDivElement>("#status")!;
+
+  let world: World;
+  try {
+    world = await loadWorld();
+  } catch (e) {
+    status.textContent = `Could not load map data (${(e as Error).message}). Run "make data" first.`;
+    return;
+  }
+  status.remove();
+
+  const cam = new Camera();
+  const hexR = new HexRenderer(glCanvas, world);
+  const overlay = new Overlay(ovCanvas, world);
+  let dpr = 1;
+  let hover = -1;
+  let dirty = true;
+
+  const resize = () => {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cam.width = window.innerWidth;
+    cam.height = window.innerHeight;
+    for (const c of [glCanvas, ovCanvas]) {
+      c.width = Math.round(cam.width * dpr);
+      c.height = Math.round(cam.height * dpr);
+    }
+    dirty = true;
+  };
+  resize();
+  let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
+  for (let i = 0; i < world.hex.count; i++) {
+    minx = Math.min(minx, world.cx[i]); maxx = Math.max(maxx, world.cx[i]);
+    miny = Math.min(miny, world.cy[i]); maxy = Math.max(maxy, world.cy[i]);
+  }
+  cam.fit(minx, miny, maxx, maxy);
+  window.addEventListener("resize", resize);
+
+  // ---- frame loop: render only when something changed ----
+  const frameTimes: number[] = [];
+  const frame = () => {
+    if (dirty) {
+      const t0 = performance.now();
+      hexR.draw(cam, dpr);
+      overlay.draw(cam, dpr, hover);
+      frameTimes.push(performance.now() - t0);
+      if (frameTimes.length > 600) frameTimes.shift();
+      dirty = false;
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+
+  // ---- input: drag to pan, wheel/pinch to zoom ----
+  const pointers = new Map<number, { x: number; y: number }>();
+  let pinchDist = 0;
+  ovCanvas.addEventListener("pointerdown", (e) => {
+    ovCanvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    ovCanvas.classList.add("dragging");
+  });
+  ovCanvas.addEventListener("pointermove", (e) => {
+    const prev = pointers.get(e.pointerId);
+    if (prev) {
+      if (pointers.size === 1) cam.panPixels(e.clientX - prev.x, e.clientY - prev.y);
+      prev.x = e.clientX; prev.y = e.clientY;
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinchDist) cam.zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, d / pinchDist);
+        pinchDist = d;
+      }
+      dirty = true;
+      tip.hidden = true;
+      return;
+    }
+    const [wx, wy] = cam.toWorld(e.clientX, e.clientY);
+    const h = hexAt(world, wx, wy);
+    if (h !== hover) { hover = h; dirty = true; }
+    showTip(h, e.clientX, e.clientY);
+  });
+  const endPointer = (e: PointerEvent) => {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinchDist = 0;
+    if (pointers.size === 0) ovCanvas.classList.remove("dragging");
+  };
+  ovCanvas.addEventListener("pointerup", endPointer);
+  ovCanvas.addEventListener("pointercancel", endPointer);
+  ovCanvas.addEventListener("pointerleave", () => { hover = -1; tip.hidden = true; dirty = true; });
+  ovCanvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    cam.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015));
+    dirty = true;
+  }, { passive: false });
+
+  function showTip(i: number, sx: number, sy: number): void {
+    if (i < 0) { tip.hidden = true; return; }
+    const h = world.hex;
+    const relief = RELIEF_LABEL[h.relief[i]];
+    const terrain = relief ? `${BASE_LABEL[h.base[i]]} ${relief.toLowerCase()}` : BASE_LABEL[h.base[i]];
+    const pct = (v: number) => `${Math.round(v * 100)}%`;
+    tip.innerHTML = `
+      <div class="tip-title">${world.borders.muniNames[h.muni[i]]}</div>
+      <div class="tip-sub">${terrain}${h.forest[i] ? " · forest" : ""}${h.river[i] ? " · river" : ""}</div>
+      <table>
+        <tr><td>Elevation</td><td>${h.elev[i].toLocaleString()} m</td></tr>
+        <tr><td>Mean slope</td><td>${h.slope[i]}°</td></tr>
+        <tr><td>Tree cover</td><td>${pct(h.lcTree[i])}</td></tr>
+        <tr><td>Cropland</td><td>${pct(h.lcCrop[i])}</td></tr>
+        <tr><td>Built-up</td><td>${pct(h.lcBuilt[i])}</td></tr>
+      </table>
+      <div class="tip-src">Copernicus DEM GLO-30 · ESA WorldCover 2021 · © OpenStreetMap</div>`;
+    tip.hidden = false;
+    const r = tip.getBoundingClientRect();
+    tip.style.left = `${Math.min(sx + 16, window.innerWidth - r.width - 8)}px`;
+    tip.style.top = `${Math.min(sy + 16, window.innerHeight - r.height - 8)}px`;
+  }
+
+  // Performance probe used by the automated check: drags the map programmatically for
+  // `ms` milliseconds and reports frame render times.
+  (window as unknown as Record<string, unknown>).__perf = async (ms = 3000) => {
+    frameTimes.length = 0;
+    const start = performance.now();
+    const gaps: number[] = [];
+    let last = start;
+    await new Promise<void>((done) => {
+      const step = (t: number) => {
+        gaps.push(t - last); last = t;
+        cam.panPixels(Math.cos(t / 300) * 12, Math.sin(t / 400) * 9);
+        cam.zoomAt(cam.width / 2, cam.height / 2, 1 + Math.sin(t / 500) * 0.01);
+        dirty = true;
+        if (t - start < ms) requestAnimationFrame(step); else done();
+      };
+      requestAnimationFrame(step);
+    });
+    const s = [...frameTimes].sort((a, b) => a - b);
+    const g = gaps.slice(2).sort((a, b) => a - b);
+    return {
+      frames: s.length,
+      renderMsMedian: +s[Math.floor(s.length / 2)].toFixed(2),
+      renderMsP95: +s[Math.floor(s.length * 0.95)].toFixed(2),
+      frameGapMsMedian: +g[Math.floor(g.length / 2)].toFixed(2),
+      frameGapMsP95: +g[Math.floor(g.length * 0.95)].toFixed(2),
+      fps: +(1000 / g[Math.floor(g.length / 2)]).toFixed(1),
+    };
+  };
+  (window as unknown as Record<string, unknown>).__cam = cam;
+  (window as unknown as Record<string, unknown>).__redraw = () => { dirty = true; };
+}
+
+main();
