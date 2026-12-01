@@ -39,6 +39,12 @@ used. The plan with every dataset surveyed is in `docs/PHASE0_PLAN.md`.
   Curated exceptions: `pipeline/curated/settlement_aliases.csv`.
 - **Gold (estimate):** see the `pipeline/s07_economy.py` docstring. Kosovo publishes no GDP by municipality.
   The national 2024 GDP is spread by sector employment and spatial proxies, and the total equals GDP exactly (tested).
+- **Gold, real estate (NACE L):** split by 2024 census households instead of jobs, because this section is mostly
+  imputed rent on owner-occupied dwellings.
+- **City View yields:** these are measured quantities, not game formulas. Food is ha of cropland and orchards. Production
+  is manufacturing workers, with MW and mine ha shown alongside. Gold is the estimate. Science is tertiary-educated
+  residents. Culture is listed heritage sites. Each is shown with its rank out of 38. See the `pipeline/s12_cityview.py`
+  docstring.
 - **Districts:** sector location quotient ≥ 1.25 and ≥ 300 workers, otherwise the top-LQ sector. Facility districts
   (aerodrome, power plant, mine) come from located facilities. See `pipeline/s07_economy.py`.
 - **Cities:** one per municipality, at the settlement whose name matches the municipality's. Serbian names come from

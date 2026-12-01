@@ -5,8 +5,9 @@ municipality; this model spreads the national figure with documented proxies:
 
   1. For each NACE section s, take 2024 gross value added GVA_s (ASK gdp09, current prices).
   2. Split it across the 38 municipalities by each one's share of 2024 census employment in s
-     (ASK lc13ensus, place of residence, age 15-64). Exception, section D (energy): split by the
-     net MW of ERO-listed plants located in each municipality.
+     (ASK lc13ensus, place of residence, age 15-64). Exceptions: section D (energy) is split by the
+     net MW of ERO-listed plants located in each municipality; section L (real estate, mostly imputed
+     rent on owner-occupied dwellings) is split by 2024 census households (ASK census2024_52).
   3. Inside each municipality, split across hexes with a sector weight:
        A agriculture          cropland + orchard/vineyard area (WorldCover, OSM)
        B mining               OSM mine/quarry area (falls back to the default weight if none)
@@ -158,7 +159,13 @@ def main():
     best = np.zeros(n)
     for k, s in enumerate(SECTIONS):
         total = gdp.get(s, 0.0)
-        share = (mw_muni / mw_muni.sum()) if s == "D" else (emp[:, k] / emp[:, k].sum())
+        if s == "D":
+            share = mw_muni / mw_muni.sum()
+        elif s == "L":
+            hh = stats.households.to_numpy(float)
+            share = hh / hh.sum()
+        else:
+            share = emp[:, k] / emp[:, k].sum()
         gva_muni_sec[:, k] = total * share
         w_all = weights.get(s, default_w)
         contrib = np.zeros(n)

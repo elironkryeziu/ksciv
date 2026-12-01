@@ -89,6 +89,8 @@ export class CityLayer {
   private w: World;
   selectedMuni = -1;
   hoverMuni = -1;
+  /** banner rectangles drawn last frame, for click hit-testing */
+  private hits: { muni: number; rect: Rect }[] = [];
 
   constructor(w: World) {
     this.w = w;
@@ -210,6 +212,7 @@ export class CityLayer {
 
     // banners, biggest first; skip any that would overlap an already drawn one
     const placed: Rect[] = [];
+    this.hits = [];
     const items = [
       ...w.cities.map((c) => ({ kind: "city" as const, c })),
       ...(hexCss >= 30 ? w.towns.map((t) => ({ kind: "town" as const, c: t })) : []),
@@ -222,9 +225,25 @@ export class CityLayer {
         : this.townBanner(ctx, sx, sy, it.c, true);
       if (placed.some((p) => overlaps(p, rect))) continue;
       placed.push(rect);
+      if (it.kind === "city") this.hits.push({ muni: it.c.muni, rect });
       if (it.kind === "city") this.cityBanner(ctx, sx, sy, it.c as World["cities"][0], hexCss, false);
       else this.townBanner(ctx, sx, sy, it.c, false);
     }
+  }
+
+  /** Municipality whose banner or city tile is under a screen point, or -1. */
+  cityAt(cam: Camera, sx: number, sy: number): number {
+    for (const h of this.hits) {
+      const r = h.rect;
+      if (sx >= r.x && sx <= r.x + r.w && sy >= r.y && sy <= r.y + r.h) return h.muni;
+    }
+    const w = this.w;
+    const rad = w.size * 0.62 * cam.zoom;
+    for (const c of w.cities) {
+      const [x, y] = cam.toScreen(w.cx[c.hex], w.cy[c.hex]);
+      if (Math.hypot(sx - x, sy - y) <= Math.max(rad, 6)) return c.muni;
+    }
+    return -1;
   }
 
   private label(ctx: CanvasRenderingContext2D, x: number, y: number, text: string, size: number): void {

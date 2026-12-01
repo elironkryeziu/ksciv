@@ -5,7 +5,7 @@ Written by `pipeline/s10_lenses.py`. For hex lenses, 'missing / blank' counts he
 | lens          | level   |    n |      min |         max |   missing / blank |   low coverage |
 |:--------------|:--------|-----:|---------:|------------:|------------------:|---------------:|
 | population    | hex     | 5585 |   0      |  19395.5    |                 0 |                |
-| gold          | hex     | 5585 |   0      | 113039      |                 0 |                |
+| gold          | hex     | 5585 |   0      | 101918      |                 0 |                |
 | nightlights   | hex     | 5585 |   0      |     63      |                 0 |                |
 | education     | muni    |   38 |   0.0754 |      0.3608 |                 0 |              4 |
 | age           | muni    |   38 |   0.0644 |      0.2342 |                 0 |              4 |

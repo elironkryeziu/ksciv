@@ -97,7 +97,7 @@ export class WonderLayer {
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(won.kind === "natural" ? "★" : "♜", 0, 1);
-      if (hexCss >= 34 || sel) {
+      if (hexCss >= 80 || sel) {
         ctx.font = `600 11px "Trebuchet MS", sans-serif`;
         ctx.lineWidth = 3;
         ctx.strokeStyle = "rgba(10,12,16,.85)";

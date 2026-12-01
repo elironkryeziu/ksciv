@@ -7,6 +7,7 @@ import { fmtValue, type Lens } from "./lenses";
 import { mountLensUI } from "./lensui";
 import { Drawer, topbarButton } from "./ui";
 import { openWonders, WonderLayer } from "./wonders";
+import { openCityView, type CityViewData } from "./cityview";
 
 const BASE_LABEL = ["Grassland", "Plains (cropland)", "Marsh", "Rocky", "Lake"];
 const RELIEF_LABEL = ["", "Hills", "Mountains"];
@@ -85,6 +86,14 @@ async function main(): Promise<void> {
   };
   const showWonders = () => drawer.current === "wonders" ? drawer.close() : openWonders(drawer, world, wonders, flyTo, redraw);
   topbarButton("wonders", "Wonders", "W", showWonders);
+  const cityData = await (await fetch(`${import.meta.env.BASE_URL}data/cityview.json`)).json() as CityViewData;
+  const showCity = (muni: number, fly = true) => {
+    overlay.cities.selectedMuni = muni;
+    drawer.onClose = () => { overlay.cities.selectedMuni = -1; dirty = true; };
+    openCityView(drawer, world, cityData, muni);
+    if (fly) flyTo(world.cities.find((c) => c.muni === muni)!.hex, Math.max(cam.zoom, 0.03));
+    dirty = true;
+  };
 
   // ---- frame loop: render only when something changed ----
   const frameTimes: number[] = [];
@@ -157,11 +166,15 @@ async function main(): Promise<void> {
   }, { passive: false });
 
   function onClick(sx: number, sy: number): void {
+    tip.hidden = true;
     const won = wonders.at(cam, sx, sy);
     if (won) {
       wonders.selected = won;
       openWonders(drawer, world, wonders, flyTo, redraw);
+      return;
     }
+    const muni = overlay.cities.cityAt(cam, sx, sy);
+    if (muni >= 0) showCity(muni);
   }
 
   function showTip(i: number, sx: number, sy: number): void {
@@ -228,7 +241,10 @@ async function main(): Promise<void> {
     };
   };
   (window as unknown as Record<string, unknown>).__cam = cam;
-  (window as unknown as Record<string, unknown>).__open = (id: string) => { if (id === "wonders") showWonders(); };
+  (window as unknown as Record<string, unknown>).__open = (id: string, arg?: number) => {
+    if (id === "wonders") showWonders();
+    if (id === "city") showCity(arg ?? 0);
+  };
   (window as unknown as Record<string, unknown>).__redraw = () => { dirty = true; };
 }
 
