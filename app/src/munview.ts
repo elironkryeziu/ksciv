@@ -5,6 +5,7 @@ import type { CityViewData } from "./cityview";
 import type { Lens } from "./lenses";
 import { LANG, nf, t, tr } from "./i18n";
 import { esc, type Drawer } from "./ui";
+import { icon } from "./icons";
 
 const BASE = () => ["Grassland", "Plains (cropland)", "Marsh", "Rocky", "Lake"].map((s) => t(s));
 
@@ -58,7 +59,7 @@ export function openMuniView(
       <div class="cv-pop"><div class="cv-pop-n">${nf(m.pop)}${m.askEstimate ? "*" : ""}</div><div class="cv-pop-l">${t("people (2024)")}</div></div>
     </div>
     <p class="muted">${tr("Municipality", "Komuna")} · ${nf(m.areaKm2, 1)} km² · ${nf(m.pop / m.areaKm2, 0)} ${tr("people/km²", "banorë/km²")} · ${hs.length} ${tr("hexes", "gjashtëkëndësha")}</p>
-    <button class="go-city">🏛 ${tr("Open City View", "Hap pamjen e qytetit")}: ${esc(city.name)} →</button>
+    <button class="go-city">${icon("landmark")} ${tr("Open City View", "Hap pamjen e qytetit")}: ${esc(city.name)} →</button>
     ${tile}
 
     <h3>${tr("Land", "Toka")}</h3>

@@ -344,3 +344,20 @@ ul.notes2 { padding-left: 18px; margin: 4px 0; } ul.notes2 li { margin: 3px 0; c
   color: var(--text); background: none; border: none; border-bottom: 1px solid rgba(255,255,255,.05); text-align: left; cursor: pointer; }
 .alm-row:hover { background: rgba(233,196,92,.08); }
 .alm-row b { text-align: right; font-variant-numeric: tabular-nums; font-weight: normal; color: #fff3cf; }
+
+/* ---- svg icons ---- */
+.ic { width: 1em; height: 1em; vertical-align: -0.14em; flex: none; display: inline-block; }
+.ic.sm { width: .9em; height: .9em; }
+.st-icon { display: inline-flex; font-size: 17px; }
+.emblem .ic { width: 16px; height: 16px; color: #fff; }
+.y-icon { font-size: 20px; height: 22px; }
+.d-icon .ic { width: 15px; height: 15px; color: #fff; }
+.s-icon { display: inline-flex; font-size: 15px; color: var(--muted); }
+.s-kind { display: inline-flex; align-items: center; font-size: 13px; color: var(--gold); }
+.alm-icon { display: inline-flex; font-size: 28px; color: #d8b56a; }
+.ay-icon { font-size: 28px; display: flex; justify-content: center; padding-top: 2px; }
+.alm-table th .ic { font-size: 15px; vertical-align: -3px; }
+.ic.res { color: #d8b56a; margin-right: 4px; }
+.alm-close { display: grid; place-items: center; }
+.alm-close .ic { width: 18px; height: 18px; }
+.go-city .ic { color: var(--gold); }

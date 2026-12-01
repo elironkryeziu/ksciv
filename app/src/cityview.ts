@@ -1,6 +1,7 @@
 // City View: everything known about one municipality, with every number's source.
 import { fmtEur, sectionName, type World } from "./data";
-import { DISTRICT_ICON } from "./cities";
+import { DISTRICT_ICON, YIELD_COLOR } from "./cities";
+import { icon, type IconName } from "./icons";
 import { dec, LANG, nf, pickSq, t, tr } from "./i18n";
 import { esc, type Drawer } from "./ui";
 
@@ -38,13 +39,13 @@ export function openCityView(drawer: Drawer, w: World, cv: CityViewData, muniId:
   const m = w.munis[muniId];
   const y = cv.munis[muniId];
   const city = w.cities.find((c) => c.muni === muniId)!;
-  const yieldTile = (icon: string, label: string, value: string, unit: string, rank: number, extra = "") =>
-    `<div class="yield"><div class="y-icon">${icon}</div><div class="y-val">${value}</div><div class="y-label">${t(label)}</div>
+  const yieldTile = (ic: IconName, label: string, value: string, unit: string, rank: number, extra = "") =>
+    `<div class="yield"><div class="y-icon">${icon(ic, "ic", YIELD_COLOR[ic])}</div><div class="y-val">${value}</div><div class="y-label">${t(label)}</div>
      <div class="y-unit">${t(unit)}</div><div class="y-rank">#${rank} ${t("of 38")}</div>${extra ? `<div class="y-extra">${extra}</div>` : ""}</div>`;
 
   const districts = m.districts.length
     ? m.districts.map((d) => {
-      const ic = DISTRICT_ICON[d.type] ?? { glyph: "?", color: "#666" };
+      const ic = DISTRICT_ICON[d.type] ?? { glyph: "dot" as IconName, color: "#666" };
       const ev = d.evidence.map((e) => {
         if (String(e.basis).startsWith("employment")) {
           const sec = sectionName(w, String(e.section));
@@ -55,7 +56,7 @@ export function openCityView(drawer: Drawer, w: World, cv: CityViewData, muniId:
         if (e.mineHa) return `${nf(Number(e.mineHa), 1)} ha ${t("of mine/quarry land")}${e.resource ? ` · ${esc(e.resource)}` : ""} · ${esc(e.source)}`;
         return "";
       }).filter(Boolean).join("<br>");
-      return `<div class="district"><span class="d-icon" style="background:${ic.color}">${ic.glyph}</span><div><b>${esc(t(d.type))}</b><div class="d-ev">${ev}</div></div></div>`;
+      return `<div class="district"><span class="d-icon" style="background:${ic.color}">${icon(ic.glyph)}</span><div><b>${esc(t(d.type))}</b><div class="d-ev">${ev}</div></div></div>`;
     }).join("")
     : `<p class="muted">${sq
       ? `Asnjë sektor nuk arrin 100 punëtorë në numërimin e regjistrimit këtu${m.askEstimate ? " (numërim i ulët, shih shënimet)" : ""}, prandaj nuk jepet asnjë zonë.`
@@ -83,12 +84,12 @@ export function openCityView(drawer: Drawer, w: World, cv: CityViewData, muniId:
     <p class="muted">${t("Seat")}: ${esc(city.seat)} (${n(city.seatPop)} ${t("counted")}) · ${dec(String(m.areaKm2))} km² · ${n(m.households)} ${t("households")} · ${m.settlements} ${t("settlements")} (${m.settlementsLocated} ${t("on the map")})</p>
 
     <div class="yields">
-      ${yieldTile("🌾", "Food", n(y.food.value), y.food.unit, y.food.rank, `${n(y.food.agriWorkers)} ${t("farm jobs")}`)}
-      ${yieldTile("⚒", "Production", n(y.production.value), y.production.unit, y.production.rank,
+      ${yieldTile("wheat", "Food", n(y.food.value), y.food.unit, y.food.rank, `${n(y.food.agriWorkers)} ${t("farm jobs")}`)}
+      ${yieldTile("gear", "Production", n(y.production.value), y.production.unit, y.production.rank,
         `${y.production.mwNet ? `${nf(y.production.mwNet, 1)} MW · ` : ""}${y.production.mineHa ? `${n(y.production.mineHa)} ${t("ha mines")}` : ""}`)}
-      ${yieldTile("💰", "Gold", fmtEur(y.gold.value), "GDP estimate", y.gold.rank, `€${n(y.gold.perCapita)} ${t("/ person")}${m.goldConfidence === "low" ? ` · ${t("low confidence")}` : ""}`)}
-      ${yieldTile("🔬", "Science", n(y.science.value), "tertiary-educated 15+", y.science.rank, `${y.science.universities} ${t("university/college features (OSM)")}`)}
-      ${yieldTile("🎭", "Culture", n(y.culture.value), "listed heritage sites", y.culture.rank, nW ? `${nW} ${t(nW > 1 ? "wonders" : "wonder")}` : "")}
+      ${yieldTile("coins", "Gold", fmtEur(y.gold.value), "GDP estimate", y.gold.rank, `€${n(y.gold.perCapita)} ${t("/ person")}${m.goldConfidence === "low" ? ` · ${t("low confidence")}` : ""}`)}
+      ${yieldTile("flask", "Science", n(y.science.value), "tertiary-educated 15+", y.science.rank, `${y.science.universities} ${t("university/college features (OSM)")}`)}
+      ${yieldTile("mask", "Culture", n(y.culture.value), "listed heritage sites", y.culture.rank, nW ? `${nW} ${t(nW > 1 ? "wonders" : "wonder")}` : "")}
     </div>
 
     <h3>${t("Districts")}</h3>${districts}

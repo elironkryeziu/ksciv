@@ -7,28 +7,34 @@ import { dec, LANG, t } from "./i18n";
 import type { Camera } from "./camera";
 import { fmtEur, fmtPop, neighbours, type World } from "./data";
 import { drawCity, drawVillage, SpriteCache } from "./citysprites";
+import { drawIcon, type IconName } from "./icons";
 
-export const DISTRICT_ICON: Record<string, { glyph: string; color: string }> = {
-  "Farmland": { glyph: "🌾", color: "#8a9a2b" },
-  "Mine": { glyph: "⛏", color: "#7a5a3a" },
-  "Industrial Zone": { glyph: "⚙", color: "#b8651f" },
-  "Power Plant": { glyph: "⚡", color: "#c9a01c" },
-  "Utilities": { glyph: "💧", color: "#3a7fb0" },
-  "Builders' Yard": { glyph: "🧱", color: "#9c5b3c" },
-  "Commercial Hub": { glyph: "🛒", color: "#2f8f6f" },
-  "Logistics Hub": { glyph: "🚚", color: "#5a6f8f" },
-  "Tourism Quarter": { glyph: "🏨", color: "#b04f7a" },
-  "Tech Campus": { glyph: "💻", color: "#3f6fd0" },
-  "Financial District": { glyph: "💰", color: "#2e8a3e" },
-  "Real Estate": { glyph: "🏠", color: "#8f6f4f" },
-  "Science Campus": { glyph: "🔬", color: "#3f5fc0" },
-  "Business Services": { glyph: "📋", color: "#6a6a8a" },
-  "Government Plaza": { glyph: "🏛", color: "#8a6fb8" },
-  "Campus": { glyph: "🎓", color: "#3f5fd0" },
-  "Hospital": { glyph: "✚", color: "#c03a3a" },
-  "Entertainment Complex": { glyph: "🎭", color: "#c04fb0" },
-  "Craft Quarter": { glyph: "🧵", color: "#a0603a" },
-  "Aerodrome": { glyph: "✈", color: "#4a7fa0" },
+export const DISTRICT_ICON: Record<string, { glyph: IconName; color: string }> = {
+  "Farmland": { glyph: "wheat", color: "#8a9a2b" },
+  "Mine": { glyph: "pick", color: "#7a5a3a" },
+  "Industrial Zone": { glyph: "gear", color: "#b8651f" },
+  "Power Plant": { glyph: "bolt", color: "#c9a01c" },
+  "Utilities": { glyph: "drop", color: "#3a7fb0" },
+  "Builders' Yard": { glyph: "bricks", color: "#9c5b3c" },
+  "Commercial Hub": { glyph: "cart", color: "#2f8f6f" },
+  "Logistics Hub": { glyph: "truck", color: "#5a6f8f" },
+  "Tourism Quarter": { glyph: "bed", color: "#b04f7a" },
+  "Tech Campus": { glyph: "laptop", color: "#3f6fd0" },
+  "Financial District": { glyph: "coins", color: "#2e8a3e" },
+  "Real Estate": { glyph: "house", color: "#8f6f4f" },
+  "Science Campus": { glyph: "flask", color: "#3f5fc0" },
+  "Business Services": { glyph: "clipboard", color: "#6a6a8a" },
+  "Government Plaza": { glyph: "landmark", color: "#8a6fb8" },
+  "Campus": { glyph: "cap", color: "#3f5fd0" },
+  "Hospital": { glyph: "cross", color: "#c03a3a" },
+  "Entertainment Complex": { glyph: "mask", color: "#c04fb0" },
+  "Craft Quarter": { glyph: "spool", color: "#a0603a" },
+  "Aerodrome": { glyph: "plane", color: "#4a7fa0" },
+};
+
+/** Yield colours, shared by banners, the top bar and the panels. */
+export const YIELD_COLOR: Record<string, string> = {
+  people: "#e6dcc4", wheat: "#9ccc5a", gear: "#e8883a", coins: "#e9c45c", flask: "#6fb0e8", mask: "#b48ae0", briefcase: "#e6dcc4",
 };
 
 /** City specialisation shown above the banner: the district type backed by the highest census LQ. */
@@ -234,7 +240,7 @@ export class CityLayer {
     // resources and districts appear once hexes are big enough to hold an icon
     if (hexCss >= 16) {
       const r = Math.min(16, hexCss * 0.28);
-      const disc = (sx: number, sy: number, color: string, glyph: string, ring = "#f3e4b0") => {
+      const disc = (sx: number, sy: number, color: string, glyph: IconName, ring = "#f3e4b0") => {
         ctx.beginPath();
         ctx.arc(sx, sy, r, 0, Math.PI * 2);
         ctx.fillStyle = color;
@@ -242,22 +248,18 @@ export class CityLayer {
         ctx.lineWidth = 1.5;
         ctx.strokeStyle = ring;
         ctx.stroke();
-        ctx.fillStyle = "#fff";
-        ctx.font = `${Math.round(r * 1.15)}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(glyph, sx, sy + 1);
+        drawIcon(ctx, glyph, sx, sy, r * 1.25);
       };
       for (const m of this.mineHexes) {
         const [sx, sy] = cam.toScreen(w.cx[m.hex], w.cy[m.hex]);
         if (!onScreen(sx, sy)) continue;
-        disc(sx + r * 0.9, sy - r * 0.9, "#5b4630", "⛏", "#c8b48a");
+        disc(sx + r * 0.9, sy - r * 0.9, "#5b4630", "pick", "#c8b48a");
         if (m.resource && hexCss >= 50) this.label(ctx, sx + r * 0.9, sy - r * 2.4, m.resource.replace(/;/g, ", "), 10);
       }
       for (const p of this.plantHexes) {
         const [sx, sy] = cam.toScreen(w.cx[p.hex], w.cy[p.hex]);
         if (!onScreen(sx, sy)) continue;
-        const glyph = p.source === "wind" ? "🌬" : p.source === "solar" ? "☀" : p.source === "hydro" ? "💧" : "⚡";
+        const glyph: IconName = p.source === "wind" ? "wind" : p.source === "solar" ? "sun" : p.source === "hydro" ? "drop" : p.source === "coal" ? "factory" : "bolt";
         disc(sx - r * 0.9, sy - r * 0.9, "#c9a01c", glyph);
         if (hexCss >= 36) this.label(ctx, sx - r * 0.9, sy + r * 0.6, `${p.mw >= 10 ? Math.round(p.mw) : dec(p.mw.toFixed(1))} MW`, 10);
       }
@@ -265,7 +267,7 @@ export class CityLayer {
         for (const d of this.districts) {
           const [sx, sy] = cam.toScreen(w.cx[d.hex], w.cy[d.hex]);
           if (!onScreen(sx, sy)) continue;
-          const ic = DISTRICT_ICON[d.type] ?? { glyph: "?", color: "#666" };
+          const ic = DISTRICT_ICON[d.type] ?? { glyph: "dot" as IconName, color: "#666" };
           if (d.type === "Aerodrome") this.runway(ctx, sx, sy, hexCss);
           else disc(sx, sy, ic.color, ic.glyph);
           if (hexCss >= 70) this.label(ctx, sx, sy + r + 9, t(d.type), 10);
@@ -360,9 +362,9 @@ export class CityLayer {
     const spec = this.speciality.get(c.muni);
     const y2 = this.yields?.[c.muni];
     const yieldItems = level >= 3 && y2 ? [
-      ["🌾", fmtK(y2.food)], ["⚙", fmtK(y2.production)], ["💰", "~" + fmtEur(y2.gold).replace("€", "€")],
-      ["🎓", fmtK(y2.science)], ["🎭", fmtK(y2.culture)],
-    ] : [];
+      ["wheat", fmtK(y2.food)], ["gear", fmtK(y2.production)], ["coins", "~" + fmtEur(y2.gold)],
+      ["flask", fmtK(y2.science)], ["mask", fmtK(y2.culture)],
+    ] as [IconName, string][] : [];
     const yFont = `bold 11px "Trebuchet MS", sans-serif`;
     const yw = yieldItems.reduce((a, [, v]) => a + textWidth(ctx, yFont, v) + 30, 0) + 6;
     const tagH = level >= 2 && spec ? 14 : 0;
@@ -380,9 +382,8 @@ export class CityLayer {
       let cx = yl + 8;
       ctx.textBaseline = "middle";
       yieldItems.forEach(([g, v], k) => {
-        ctx.font = `11px "Apple Color Emoji","Segoe UI Emoji",sans-serif`; ctx.textAlign = "left";
-        ctx.fillText(g, cx, top + h + rowH / 2);
-        ctx.font = yFont; ctx.fillStyle = "#f1e6c6";
+        drawIcon(ctx, g, cx + 5.5, top + h + rowH / 2, 12, YIELD_COLOR[g]);
+        ctx.font = yFont; ctx.fillStyle = "#f1e6c6"; ctx.textAlign = "left";
         ctx.fillText(v, cx + 15, top + h + rowH / 2 + 0.5);
         cx += textWidth(ctx, yFont, v) + 30;
         if (k < yieldItems.length - 1) { ctx.fillStyle = "#8a7a52"; ctx.fillText("•", cx - 10, top + h + rowH / 2); }
@@ -441,9 +442,7 @@ export class CityLayer {
       ctx.beginPath(); ctx.arc(ix, y, r, 0, Math.PI * 2);
       ctx.fillStyle = "#3b3326"; ctx.fill();
       ctx.lineWidth = 1.5; ctx.strokeStyle = "#d9b45a"; ctx.stroke();
-      ctx.font = `${Math.round(r * 1.1)}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`; ctx.textAlign = "center";
-      ctx.fillStyle = "#fff";
-      ctx.fillText(spec ? DISTRICT_ICON[spec.type]?.glyph ?? "🏛" : "🏛", ix, y + 1);
+      drawIcon(ctx, spec ? DISTRICT_ICON[spec.type]?.glyph ?? "landmark" : "landmark", ix, y, r * 1.2);
     }
     return rect;
   }

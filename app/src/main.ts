@@ -16,6 +16,7 @@ import { buildColumns, openExplorer } from "./explorer";
 import { type SourcesFile } from "./help";
 import { Almanac } from "./almanac";
 import { mountNationBar } from "./nationbar";
+import { setIconLoadHandler } from "./icons";
 import { openMuniView } from "./munview";
 
 const BASE_LABEL = ["Grassland", "Plains (cropland)", "Marsh", "Rocky", "Lake"].map((s) => t(s));
@@ -90,6 +91,7 @@ async function main(): Promise<void> {
   const wonders = new WonderLayer(world, await (await fetch(`${import.meta.env.BASE_URL}data/wonders.json`)).json());
   overlay.wonders = wonders;
   const redraw = () => { dirty = true; };
+  setIconLoadHandler(redraw);
   let anim = 0;
   const flyTo = (hex: number, zoom = 0.05) => {
     const from = { x: cam.x, y: cam.y, z: cam.zoom };

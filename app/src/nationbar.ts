@@ -3,6 +3,8 @@ import { fmtEur, type World } from "./data";
 import type { CityViewData } from "./cityview";
 import { dec, LANG, nf, tr } from "./i18n";
 import { esc } from "./ui";
+import { icon, type IconName } from "./icons";
+import { YIELD_COLOR } from "./cities";
 
 export interface NationBarHandlers {
   openCity: (muni: number) => void;
@@ -11,7 +13,7 @@ export interface NationBarHandlers {
 
 interface Stat {
   id: string;
-  icon: string;
+  icon: IconName;
   color: string;
   label: string;
   /** one value per municipality */
@@ -41,27 +43,27 @@ export function nationalStats(w: World, cv: CityViewData): Stat[] {
   const emp = M.map((m) => m.employmentTotal);
   const work = M.map((m) => m.age["15-64"] ?? 0);
   const stats: Omit<Stat, "total">[] = [
-    { id: "pop", icon: "👥", color: "#f3ead2", label: tr("Population", "Popullsia"), per: M.map((m) => m.pop), fmt: compact,
+    { id: "pop", icon: "people", color: "#f3ead2", label: tr("Population", "Popullsia"), per: M.map((m) => m.pop), fmt: compact,
       def: tr("Residents in 2024, with ASK's estimate for the four northern municipalities where the census count was low.",
         "Banorët në 2024, me vlerësimin e ASK për katër komunat veriore ku numërimi ishte i ulët."),
       src: tr("ASK Census 2024", "Regjistrimi ASK 2024") },
-    { id: "food", icon: "🌾", color: "#9ccc5a", label: tr("Food", "Ushqimi"), per: Y.map((y) => y.food.value), fmt: (v) => `${compact(v)} ha`,
+    { id: "food", icon: "wheat", color: "#9ccc5a", label: tr("Food", "Ushqimi"), per: Y.map((y) => y.food.value), fmt: (v) => `${compact(v)} ha`,
       def: tr("Hectares of cropland and orchards.", "Hektarë tokë bujqësore dhe pemishte."),
       src: "ESA WorldCover 2021" },
-    { id: "production", icon: "⚙", color: "#e8883a", label: tr("Production", "Prodhimi"), per: Y.map((y) => y.production.value), fmt: compact,
+    { id: "production", icon: "gear", color: "#e8883a", label: tr("Production", "Prodhimi"), per: Y.map((y) => y.production.value), fmt: compact,
       def: tr("People working in manufacturing.", "Të punësuar në industrinë përpunuese."),
       src: tr("ASK Census 2024, jobs by sector", "Regjistrimi ASK 2024, vendet e punës sipas sektorëve") },
-    { id: "gold", icon: "💰", color: "#e9c45c", label: tr("Gold", "Ari"), per: M.map((m) => m.gold), fmt: fmtEur,
+    { id: "gold", icon: "coins", color: "#e9c45c", label: tr("Gold", "Ari"), per: M.map((m) => m.gold), fmt: fmtEur,
       def: tr("GDP in 2024. The national total is ASK's figure; the split by municipality is a modelled estimate, because Kosovo publishes no municipal GDP.",
         "BPV në 2024. Totali kombëtar është shifra e ASK; ndarja sipas komunave është vlerësim i modeluar, sepse Kosova nuk publikon BPV komunale."),
       src: tr("ASK GDP 2024 (gdp09)", "BPV ASK 2024 (gdp09)") },
-    { id: "science", icon: "🎓", color: "#6fb0e8", label: tr("Science", "Shkenca"), per: Y.map((y) => y.science.value), fmt: compact,
+    { id: "science", icon: "flask", color: "#6fb0e8", label: tr("Science", "Shkenca"), per: Y.map((y) => y.science.value), fmt: compact,
       def: tr("Residents aged 15+ with a university or college degree.", "Banorë 15+ me arsim universitar ose kolegj."),
       src: tr("ASK Census 2024", "Regjistrimi ASK 2024") },
-    { id: "culture", icon: "🎭", color: "#b48ae0", label: tr("Culture", "Kultura"), per: Y.map((y) => y.culture.value), fmt: (v) => nf(v),
+    { id: "culture", icon: "mask", color: "#b48ae0", label: tr("Culture", "Kultura"), per: Y.map((y) => y.culture.value), fmt: (v) => nf(v),
       def: tr("Listed heritage sites (Wikidata heritage designations).", "Vende të trashëgimisë së listuar (statuset në Wikidata)."),
       src: "Wikidata" },
-    { id: "employment", icon: "💼", color: "#f3ead2", label: tr("Employment rate", "Shkalla e punësimit"),
+    { id: "employment", icon: "briefcase", color: "#f3ead2", label: tr("Employment rate", "Shkalla e punësimit"),
       per: M.map((_, i) => (work[i] ? emp[i] / work[i] : 0)), fmt: (v) => `${dec((v * 100).toFixed(1))}%`, rate: true,
       def: tr("Employed residents as a share of everyone aged 15–64.", "Banorët e punësuar si pjesë e të gjithëve 15–64 vjeç."),
       src: tr("ASK Census 2024", "Regjistrimi ASK 2024") },
@@ -74,7 +76,7 @@ const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 export function mountNationBar(w: World, cv: CityViewData, h: NationBarHandlers): void {
   const bar = document.querySelector<HTMLElement>(".topbar")!;
   const brand = bar.querySelector<HTMLElement>(".brand")!;
-  brand.innerHTML = `<span class="emblem" aria-hidden="true">★</span>KOSOVO`;
+  brand.innerHTML = `<span class="emblem">${icon("star")}</span>KOSOVO`;
   brand.title = tr("Kosovo on a 1.5 km hex grid, built from public data", "Kosova në një rrjet gjashtëkëndëshash 1,5 km, e ndërtuar nga të dhëna publike");
   bar.querySelector(".sub")?.remove();
 
@@ -95,7 +97,7 @@ export function mountNationBar(w: World, cv: CityViewData, h: NationBarHandlers)
     const b = document.createElement("button");
     b.className = "stat";
     b.title = s.label;
-    b.innerHTML = `<span class="st-icon">${s.icon}</span><span class="st-val" style="color:${s.color}">${s.fmt(s.total)}</span><span class="st-caret">▾</span>`;
+    b.innerHTML = `<span class="st-icon">${icon(s.icon, "ic", YIELD_COLOR[s.icon])}</span><span class="st-val" style="color:${s.color}">${s.fmt(s.total)}</span><span class="st-caret">▾</span>`;
     b.addEventListener("click", (e) => {
       e.stopPropagation();
       if (openId === s.id) { closePop(); return; }
@@ -106,7 +108,7 @@ export function mountNationBar(w: World, cv: CityViewData, h: NationBarHandlers)
       const line = (i: number) => `<button class="sp-row" data-m="${i}"><span class="sp-name">${esc(w.munis[i].nameSq)}${w.munis[i].askEstimate && (s.id === "pop" || s.id === "employment") ? "*" : ""}</span>
         <span class="sp-track"><span class="sp-bar" style="width:${(100 * s.per[i]) / max}%;background:${s.color}"></span></span>
         <span class="sp-val">${s.fmt(s.per[i])}${s.rate ? "" : `<small>${dec(((100 * s.per[i]) / s.total).toFixed(1))}%</small>`}</span></button>`;
-      pop.innerHTML = `<div class="sp-head"><span class="st-icon">${s.icon}</span><b>${s.label}</b><span class="sp-total" style="color:${s.color}">${s.fmt(s.total)}</span></div>
+      pop.innerHTML = `<div class="sp-head"><span class="st-icon">${icon(s.icon, "ic", YIELD_COLOR[s.icon])}</span><b>${s.label}</b><span class="sp-total" style="color:${s.color}">${s.fmt(s.total)}</span></div>
         <p class="sp-def">${s.def}</p>
         <div class="sp-sub">${tr("Highest", "Më të lartat")}</div>${order.slice(0, 6).map(line).join("")}
         <div class="sp-sub">${tr("Lowest", "Më të ulëtat")}</div>${order.slice(-3).map(line).join("")}
@@ -138,7 +140,7 @@ export function mountNationBar(w: World, cv: CityViewData, h: NationBarHandlers)
   ];
   const box = document.createElement("div");
   box.className = "search";
-  box.innerHTML = `<span class="s-icon">⌕</span><input type="search" spellcheck="false" autocomplete="off"
+  box.innerHTML = `<span class="s-icon">${icon("search")}</span><input type="search" spellcheck="false" autocomplete="off"
     placeholder="${tr("Search municipalities & places", "Kërko komuna dhe vendbanime")}"><span class="kbd">/</span><div class="s-results" hidden></div>`;
   const input = box.querySelector("input")!;
   const results = box.querySelector<HTMLElement>(".s-results")!;
@@ -146,7 +148,7 @@ export function mountNationBar(w: World, cv: CityViewData, h: NationBarHandlers)
   let sel = 0;
   const render = () => {
     results.innerHTML = hits.map((x, i) => `<button class="s-row${i === sel ? " on" : ""}" data-i="${i}">
-      <span class="s-kind">${x.kind === "muni" ? "🏛" : "•"}</span>
+      <span class="s-kind">${icon(x.kind === "muni" ? "landmark" : "dot")}</span>
       <span class="s-name">${esc(x.name)} <small>${esc(x.alt)}</small></span>
       <span class="s-meta">${x.kind === "muni" ? tr("municipality", "komunë") : esc(w.munis[x.muni].nameSq)} · ${compact(x.pop)}</span></button>`).join("")
       || `<div class="s-none">${tr("No match", "Asnjë përputhje")}</div>`;

@@ -6,6 +6,8 @@ import type { SourcesFile } from "./help";
 import { compact, nationalStats } from "./nationbar";
 import { dec, LANG, nf, t, tr } from "./i18n";
 import { esc } from "./ui";
+import { icon, type IconName } from "./icons";
+import { YIELD_COLOR } from "./cities";
 
 export interface AlmanacHandlers {
   openCity: (muni: number) => void;
@@ -13,7 +15,10 @@ export interface AlmanacHandlers {
   flyTo: (hex: number) => void;
 }
 
-type Section = { id: string; title: string; icon: string; html: () => string };
+const Y = (n: IconName) => icon(n, "ic", YIELD_COLOR[n]);
+const I = (n: IconName) => icon(n, "ic res");
+
+type Section = { id: string; title: string; icon: IconName; html: () => string };
 
 export class Almanac {
   private el: HTMLElement;
@@ -38,18 +43,18 @@ export class Almanac {
     this.el.innerHTML = `<div class="almanac" role="dialog" aria-modal="true">
       <nav class="alm-nav"><div class="alm-title">${tr("ALMANAC", "ALMANAKU")}</div></nav>
       <section class="alm-body"></section>
-      <button class="alm-close" title="${t("Close (Esc)")}">✕</button></div>`;
+      <button class="alm-close" title="${t("Close (Esc)")}">${icon("close")}</button></div>`;
     document.body.append(this.el);
     this.nav = this.el.querySelector(".alm-nav")!;
     this.body = this.el.querySelector(".alm-body")!;
     this.sections = [
-      { id: "about", title: tr("About this map", "Rreth kësaj harte"), icon: "📖", html: () => this.about() },
-      { id: "yields", title: tr("Yields", "Rendimentet"), icon: "🌾", html: () => this.yields() },
-      { id: "munis", title: tr("Municipalities", "Komunat"), icon: "🏛", html: () => this.munis() },
-      { id: "terrain", title: tr("Terrain", "Terreni"), icon: "⛰", html: () => this.terrain() },
-      { id: "lenses", title: tr("Lenses", "Lentet"), icon: "🔍", html: () => this.lensList() },
-      { id: "resources", title: tr("Resources", "Burimet natyrore"), icon: "⚡", html: () => this.resources() },
-      { id: "sources", title: tr("Sources", "Burimet"), icon: "📚", html: () => this.sources() },
+      { id: "about", title: tr("About this map", "Rreth kësaj harte"), icon: "book", html: () => this.about() },
+      { id: "yields", title: tr("Yields", "Rendimentet"), icon: "wheat", html: () => this.yields() },
+      { id: "munis", title: tr("Municipalities", "Komunat"), icon: "landmark", html: () => this.munis() },
+      { id: "terrain", title: tr("Terrain", "Terreni"), icon: "mountain", html: () => this.terrain() },
+      { id: "lenses", title: tr("Lenses", "Lentet"), icon: "lens", html: () => this.lensList() },
+      { id: "resources", title: tr("Resources", "Burimet natyrore"), icon: "bolt", html: () => this.resources() },
+      { id: "sources", title: tr("Sources", "Burimet"), icon: "books", html: () => this.sources() },
     ];
     for (const s of this.sections) {
       const b = document.createElement("button");
@@ -78,7 +83,7 @@ export class Almanac {
     const s = this.sections.find((x) => x.id === id) ?? this.sections[0];
     this.current = s.id;
     this.nav.querySelectorAll<HTMLElement>(".alm-link").forEach((b) => b.classList.toggle("on", b.dataset.id === s.id));
-    this.body.innerHTML = `<h1><span class="alm-icon">${s.icon}</span>${s.title}</h1>${s.html()}`;
+    this.body.innerHTML = `<h1><span class="alm-icon">${icon(s.icon)}</span>${s.title}</h1>${s.html()}`;
     this.body.scrollTop = 0;
     this.el.hidden = false;
     document.querySelectorAll<HTMLButtonElement>(".topbar .tb").forEach((b) => b.classList.toggle("on", b.dataset.id === "help"));
@@ -153,7 +158,7 @@ export class Almanac {
     return `<p>${tr("Each city banner shows the five yields (food to culture) for its municipality; the top bar shows national totals, plus population and the employment rate. They are real measurements chosen to stand in for the game's yields.",
       "Flamuri i çdo qyteti tregon pesë rendimentet (nga ushqimi te kultura) për komunën e vet; shiriti i sipërm tregon totalet kombëtare, si dhe popullsinë dhe shkallën e punësimit. Janë matje reale të zgjedhura për të zëvendësuar rendimentet e lojës.")}</p>
       <div class="alm-yields">${stats.map((s) => `<div class="alm-yield">
-        <div class="ay-icon">${s.icon}</div>
+        <div class="ay-icon">${icon(s.icon, "ic", s.color)}</div>
         <div><div class="ay-head"><b>${s.label}</b><span style="color:${s.color}">${s.fmt(s.total)}</span></div>
         <div>${s.def}</div><div class="alm-src">${tr("Source", "Burimi")}: ${s.src}</div></div></div>`).join("")}</div>`;
   }
@@ -166,12 +171,12 @@ export class Almanac {
       { k: "growth", label: tr("Since 2011", "Nga 2011"), v: (i) => w.munis[i].growth ?? -9, f: (i) => {
         const g = w.munis[i].growth; return g === null ? "–" : `${g >= 0 ? "+" : "−"}${dec(Math.abs(g * 100).toFixed(1))}%`; } },
       { k: "area", label: "km²", v: (i) => w.munis[i].areaKm2, f: (i) => nf(w.munis[i].areaKm2) },
-      { k: "food", label: "🌾", v: (i) => cv.munis[i].food.value, f: (i) => compact(cv.munis[i].food.value) },
-      { k: "production", label: "⚙", v: (i) => cv.munis[i].production.value, f: (i) => compact(cv.munis[i].production.value) },
-      { k: "gold", label: "💰", v: (i) => w.munis[i].gold, f: (i) => fmtEur(w.munis[i].gold) },
+      { k: "food", label: Y("wheat"), v: (i) => cv.munis[i].food.value, f: (i) => compact(cv.munis[i].food.value) },
+      { k: "production", label: Y("gear"), v: (i) => cv.munis[i].production.value, f: (i) => compact(cv.munis[i].production.value) },
+      { k: "gold", label: Y("coins"), v: (i) => w.munis[i].gold, f: (i) => fmtEur(w.munis[i].gold) },
       { k: "gpc", label: tr("€ / person", "€ / banor"), v: (i) => w.munis[i].goldPerCapita, f: (i) => nf(w.munis[i].goldPerCapita) },
-      { k: "science", label: "🎓", v: (i) => cv.munis[i].science.value, f: (i) => compact(cv.munis[i].science.value) },
-      { k: "culture", label: "🎭", v: (i) => cv.munis[i].culture.value, f: (i) => nf(cv.munis[i].culture.value) },
+      { k: "science", label: Y("flask"), v: (i) => cv.munis[i].science.value, f: (i) => compact(cv.munis[i].science.value) },
+      { k: "culture", label: Y("mask"), v: (i) => cv.munis[i].culture.value, f: (i) => nf(cv.munis[i].culture.value) },
     ];
     const col = cols.find((c) => c.k === this.sortKey) ?? cols[1];
     const ids = w.munis.map((m) => m.id).sort((a, b) => {
@@ -239,8 +244,8 @@ export class Almanac {
       bySrc.set(p.source, e);
     }
     const SRC: Record<string, [string, string]> = {
-      coal: ["🏭", tr("Lignite (coal)", "Linjit (qymyr)")], hydro: ["💧", tr("Hydro", "Hidro")], wind: ["🌬", tr("Wind", "Erë")],
-      solar: ["☀", tr("Solar", "Diellore")], biogas: ["♻", tr("Biogas", "Biogaz")],
+      coal: [I("factory"), tr("Lignite (coal)", "Linjit (qymyr)")], hydro: [I("drop"), tr("Hydro", "Hidro")], wind: [I("wind"), tr("Wind", "Erë")],
+      solar: [I("sun"), tr("Solar", "Diellore")], biogas: [I("bolt"), tr("Biogas", "Biogaz")],
     };
     const totalMw = plants.reduce((a, p) => a + p.netMw, 0);
     const big = [...plants].filter((p) => p.hex !== null).sort((a, b) => b.netMw - a.netMw).slice(0, 8);
@@ -251,12 +256,12 @@ export class Almanac {
     const RES: Record<string, string> = { coal: tr("lignite", "linjit"), "lead;zinc": tr("lead & zinc", "plumb dhe zink"), sand: tr("sand", "rërë"), gravel: tr("gravel", "zhavorr") };
     return `<h2>${tr("Power", "Energjia")} <small>${nf(totalMw)} MW ${tr("net", "neto")}</small></h2>
       <table class="alm-table plain"><thead><tr><th>${tr("Source", "Burimi")}</th><th>${tr("Units", "Njësi")}</th><th>${tr("on map", "në hartë")}</th><th>MW ${tr("net", "neto")}</th><th></th></tr></thead><tbody>
-      ${[...bySrc.entries()].sort((a, b) => b[1].mw - a[1].mw).map(([s, e]) => `<tr><td>${SRC[s]?.[0] ?? "⚡"} ${SRC[s]?.[1] ?? esc(s)}</td><td>${e.n}</td><td>${e.located}</td><td>${nf(e.mw, 1)}</td><td>${dec(((100 * e.mw) / totalMw).toFixed(1))}%</td></tr>`).join("")}
+      ${[...bySrc.entries()].sort((a, b) => b[1].mw - a[1].mw).map(([s, e]) => `<tr><td>${SRC[s]?.[0] ?? I("bolt")} ${SRC[s]?.[1] ?? esc(s)}</td><td>${e.n}</td><td>${e.located}</td><td>${nf(e.mw, 1)}</td><td>${dec(((100 * e.mw) / totalMw).toFixed(1))}%</td></tr>`).join("")}
       </tbody></table>
       <h2>${tr("Largest plants", "Centralet më të mëdha")}</h2>
-      ${big.map((p) => `<button class="alm-row" data-hex="${p.hex}"><span>${SRC[p.source]?.[0] ?? "⚡"} ${esc(p.unit)}</span><span class="muted">${p.year} · ${esc(w.munis[w.hex.muni[p.hex!]].nameSq)}</span><b>${nf(p.netMw, 1)} MW</b></button>`).join("")}
+      ${big.map((p) => `<button class="alm-row" data-hex="${p.hex}"><span>${SRC[p.source]?.[0] ?? I("bolt")} ${esc(p.unit)}</span><span class="muted">${p.year} · ${esc(w.munis[w.hex.muni[p.hex!]].nameSq)}</span><b>${nf(p.netMw, 1)} MW</b></button>`).join("")}
       <h2>${tr("Mines & quarries", "Minierat dhe guroret")}</h2>
-      ${mines.slice(0, 10).map((m) => `<button class="alm-row" data-hex="${m.hex}"><span>⛏ ${m.res ? RES[m.res] ?? esc(m.res) : tr("mine / quarry", "minierë / gurore")}</span><span class="muted">${esc(w.munis[w.hex.muni[m.hex]].nameSq)}</span><b>${nf(m.ha)} ha</b></button>`).join("")}
+      ${mines.slice(0, 10).map((m) => `<button class="alm-row" data-hex="${m.hex}"><span>${I("pick")} ${m.res ? RES[m.res] ?? esc(m.res) : tr("mine / quarry", "minierë / gurore")}</span><span class="muted">${esc(w.munis[w.hex.muni[m.hex]].nameSq)}</span><b>${nf(m.ha)} ha</b></button>`).join("")}
       <p class="alm-src">${tr("Power: ERO Annual Report 2025, located from OpenStreetMap; units that could not be located are counted but not drawn. Mines: OpenStreetMap landuse=quarry and mine features. Click a row to fly there.",
         "Energjia: Raporti vjetor i ZRRE 2025, vendndodhja nga OpenStreetMap; njësitë pa vendndodhje numërohen por nuk vizatohen. Minierat: objektet landuse=quarry dhe mine në OpenStreetMap. Kliko një rresht për të fluturuar atje.")}</p>`;
   }
