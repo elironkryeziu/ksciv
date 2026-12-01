@@ -68,11 +68,11 @@ export class Overlay {
       ctx.lineWidth = 1.6 * dpr * px;
       ctx.stroke(this.munis);
     } else {
-      ctx.setLineDash([6 * dpr * px, 4 * dpr * px]);
-      ctx.strokeStyle = "rgba(255,248,220,0.45)";
-      ctx.lineWidth = 1 * dpr * px;
+      // solid, not dashed: dash generation runs along the whole (zoomed) path every frame and was the
+      // main cost of panning at city zoom
+      ctx.strokeStyle = "rgba(255,248,220,0.38)";
+      ctx.lineWidth = 1.1 * dpr * px;
       ctx.stroke(this.munis);
-      ctx.setLineDash([]);
     }
 
     ctx.strokeStyle = "rgba(20,15,5,0.65)";

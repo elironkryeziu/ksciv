@@ -76,8 +76,6 @@ export class WonderLayer {
       const sel = this.selected === won;
       ctx.save();
       ctx.translate(sx, sy + (won.kind === "cultural" ? r * 0.9 : 0));
-      ctx.shadowColor = "rgba(0,0,0,.6)";
-      ctx.shadowBlur = 5;
       // star-cut medallion
       ctx.beginPath();
       for (let k = 0; k < 16; k++) {
@@ -88,7 +86,6 @@ export class WonderLayer {
       ctx.closePath();
       ctx.fillStyle = won.kind === "natural" ? "#2f7d4a" : "#8a5a1e";
       ctx.fill();
-      ctx.shadowBlur = 0;
       ctx.lineWidth = sel ? 2.5 : 1.5;
       ctx.strokeStyle = sel ? "#fff6c8" : "#f2cf68";
       ctx.stroke();

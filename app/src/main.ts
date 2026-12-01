@@ -10,6 +10,7 @@ import { openWonders, WonderLayer } from "./wonders";
 import { openCityView, type CityViewData } from "./cityview";
 import { openAdvisors, type Advisor } from "./advisors";
 import { buildColumns, openExplorer } from "./explorer";
+import { openHelp, type SourcesFile } from "./help";
 
 const BASE_LABEL = ["Grassland", "Plains (cropland)", "Marsh", "Rocky", "Lake"];
 const RELIEF_LABEL = ["", "Hills", "Mountains"];
@@ -39,6 +40,7 @@ async function main(): Promise<void> {
     dirty = true;
   });
   let dpr = 1;
+  let glDpr = 1;
   let hover = -1;
   let dirty = true;
 
@@ -46,10 +48,13 @@ async function main(): Promise<void> {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     cam.width = window.innerWidth;
     cam.height = window.innerHeight;
-    for (const c of [glCanvas, ovCanvas]) {
-      c.width = Math.round(cam.width * dpr);
-      c.height = Math.round(cam.height * dpr);
-    }
+    // The procedural terrain renders at up to 1.5x (it is soft anyway); the overlay with text and
+    // borders stays at the full device pixel ratio so labels are crisp. Halves fragment work on 2x screens.
+    glDpr = Math.min(dpr, 1.5);
+    glCanvas.width = Math.round(cam.width * glDpr);
+    glCanvas.height = Math.round(cam.height * glDpr);
+    ovCanvas.width = Math.round(cam.width * dpr);
+    ovCanvas.height = Math.round(cam.height * dpr);
     dirty = true;
   };
   resize();
@@ -104,13 +109,17 @@ async function main(): Promise<void> {
     dirty = true;
   };
 
+  // debug switches for performance probes (window.__dbg)
+  const dbg = { skipGL: false, skipOverlay: false };
+  (window as unknown as Record<string, unknown>).__dbg = dbg;
+
   // ---- frame loop: render only when something changed ----
   const frameTimes: number[] = [];
   const frame = () => {
     if (dirty) {
       const t0 = performance.now();
-      hexR.draw(cam, dpr);
-      overlay.draw(cam, dpr, hover);
+      if (!dbg.skipGL) hexR.draw(cam, glDpr);
+      if (!dbg.skipOverlay) overlay.draw(cam, dpr, hover);
       frameTimes.push(performance.now() - t0);
       if (frameTimes.length > 600) frameTimes.shift();
       dirty = false;
@@ -256,12 +265,16 @@ async function main(): Promise<void> {
     paint: (l) => customLens(l!),
   });
   topbarButton("explorer", "Explorer", "E", showExplorer);
+  const sources = await (await fetch(`${import.meta.env.BASE_URL}data/sources.json`)).json() as SourcesFile;
+  const showHelp = () => drawer.current === "help" ? drawer.close() : openHelp(drawer, sources);
+  topbarButton("help", "Sources", "?", showHelp);
   (window as unknown as Record<string, unknown>).__cam = cam;
   (window as unknown as Record<string, unknown>).__open = (id: string, arg?: number) => {
     if (id === "wonders") showWonders();
     if (id === "city") showCity(arg ?? 0);
     if (id === "advisors") showAdvisors();
     if (id === "explorer") showExplorer();
+    if (id === "help") showHelp();
   };
   (window as unknown as Record<string, unknown>).__redraw = () => { dirty = true; };
 }

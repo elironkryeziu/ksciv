@@ -48,8 +48,10 @@ export function placeDistricts(w: World): PlacedDistrict[] {
         seen.add(n);
         next.push(n);
       }
+      // hexes north of the seat sit under the city banner, so they are used last
+      const underBanner = (h: number) => (w.cy[h] > w.cy[city.hex] + 1 ? 1 : 0);
       rings.push(next.filter((h) => w.hex.muni[h] === city.muni && w.hex.base[h] !== 4)
-        .sort((a, b) => w.stats.buildings[b] - w.stats.buildings[a]));
+        .sort((a, b) => underBanner(a) - underBanner(b) || w.stats.buildings[b] - w.stats.buildings[a]));
       frontier = next;
     }
     const free = rings.flat().filter((h) => !used.has(h));
@@ -271,14 +273,15 @@ export class CityLayer {
     const rect = { x: x - w / 2, y: y - h / 2, w, h };
     if (measureOnly) return rect;
     const sel = c.muni === this.selectedMuni || c.muni === this.hoverMuni;
-    ctx.save();
-    ctx.shadowColor = "rgba(0,0,0,0.55)";
-    ctx.shadowBlur = 6;
+    // solid offset shadow (canvas shadowBlur is too slow to redraw every frame)
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.beginPath();
+    ctx.roundRect(rect.x + 1.5, rect.y + 2, w, h, 4);
+    ctx.fill();
     ctx.beginPath();
     ctx.roundRect(rect.x, rect.y, w, h, 4);
     ctx.fillStyle = sel ? "#2c4a6e" : "#1d3048";
     ctx.fill();
-    ctx.restore();
     ctx.lineWidth = sel ? 2 : 1.5;
     ctx.strokeStyle = sel ? "#fff2b8" : "#e9c45c";
     ctx.beginPath();
