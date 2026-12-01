@@ -14,7 +14,7 @@ SOURCES = [
      "licence": "CC BY 4.0", "url": "https://esa-worldcover.org/", "used": "terrain, forest, cropland, built-up; flood land mask"},
     {"id": "osm", "name": "OpenStreetMap (Geofabrik Kosovo extract)", "publisher": "© OpenStreetMap contributors", "year": "Dec 2026",
      "licence": "ODbL 1.0", "url": "https://download.geofabrik.de/europe/kosovo.html",
-     "used": "rivers, settlement locations, Serbian names, buildings, mines, plant locations, roads, rail, protected areas, universities, hospitals"},
+     "used": "rivers, settlement locations, Serbian names, buildings, mines, plant locations, roads, rail, city-to-city road routes, protected areas, universities, hospitals"},
     {"id": "ask-census", "name": "ASK Census 2024 tables (tab04census, census2024_04/05/52/63, tabcensusedu3, lc13ensus, PopEF01–38)",
      "publisher": "Kosovo Agency of Statistics (askdata.rks-gov.net)", "year": "2024",
      "licence": "ASK terms of use (attribution; terms not yet confirmed)", "url": "https://askdata.rks-gov.net/",
@@ -44,7 +44,7 @@ USED_SQ = {
     "geoboundaries": "kufiri kombëtar, 38 komunat",
     "cop-dem": "lartësia, pjerrësia, kodrat dhe malet",
     "worldcover": "terreni, pyjet, toka bujqësore, zonat e ndërtuara; maska e tokës për përmbytjet",
-    "osm": "lumenjtë, vendndodhjet e vendbanimeve, emrat serbë, ndërtesat, minierat, centralet, rrugët, hekurudha, zonat e mbrojtura, universitetet, spitalet",
+    "osm": "lumenjtë, vendndodhjet e vendbanimeve, emrat serbë, ndërtesat, minierat, centralet, rrugët, hekurudha, rrugët ndërmjet qyteteve, zonat e mbrojtura, universitetet, spitalet",
     "ask-census": "popullsia, mosha, arsimi, ekonomitë familjare, punësimi sipas sektorëve, vendbanimet, tabela neutrale e përkatësisë etnike",
     "ask-gdp": "totali i arit (€10,35 mld) dhe vlera e shtuar sipas sektorëve",
     "wb": "vetëm kontroll i BPV-së",
@@ -63,6 +63,7 @@ ESTIMATED_SQ = [
     "Popullsia e Leposaviqit, Zubin Potokut, Zveçanit dhe Mitrovicës së Veriut është vlerësim i ASK-së. Regjistrimi numëroi shumë më pak njerëz atje.",
     "Popullsia për gjashtëkëndësh vendoset sipas vendbanimeve dhe numrit të ndërtesave në OSM (hartëzim dazimetrik).",
     "Zonat (distriktet) rrjedhin nga specializimi i punësimit në regjistrim (koeficientët e lokalizimit).",
+    "Kohët e udhëtimit ndërmjet qyteteve janë vlerësime nga shpejtësi të supozuara sipas llojit të rrugës; distancat ndjekin rrugët reale të OSM.",
 ]
 MISSING_SQ = [
     "BPV komunale: nuk publikohet, prandaj vlerësohet (shih më lart).",
@@ -78,6 +79,7 @@ ESTIMATED = [
     "Population of Leposaviq, Zubin Potok, Zveçan and North Mitrovica is ASK's estimate. The census enumerated far fewer people there.",
     "Population per hex is placed from settlements and OSM building counts (dasymetric mapping).",
     "Districts are derived from census job specialisation (location quotients).",
+    "Drive times between cities are estimates from assumed speeds per road class; distances follow real OSM roads.",
 ]
 MISSING = [
     "Municipal GDP: not published, so it is estimated (see above).",

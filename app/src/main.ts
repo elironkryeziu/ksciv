@@ -4,7 +4,8 @@ import { fmtEur, fmtPop, hexAt, loadWorld, type World } from "./data";
 import { HexRenderer } from "./hexgl";
 import { Overlay } from "./overlay";
 import { fmtValue, localizeLenses, type Lens } from "./lenses";
-import { LANG, nf, setLang, t } from "./i18n";
+import { LANG, nf, setLang, t, tr } from "./i18n";
+import { esc } from "./ui";
 import { sectionName } from "./data";
 import { mountLensUI } from "./lensui";
 import { Drawer, topbarButton } from "./ui";
@@ -159,6 +160,9 @@ async function main(): Promise<void> {
       return;
     }
     const [wx, wy] = cam.toWorld(e.clientX, e.clientY);
+    const link = linkAt(e.clientX, e.clientY);
+    if (link !== overlay.hoverLink) { overlay.hoverLink = link; dirty = true; }
+    if (link >= 0) { showLinkTip(link, e.clientX, e.clientY); return; }
     const h = hexAt(world, wx, wy);
     if (h !== hover) {
       hover = h;
@@ -179,6 +183,7 @@ async function main(): Promise<void> {
   ovCanvas.addEventListener("pointerup", endPointer);
   ovCanvas.addEventListener("pointercancel", endPointer);
   ovCanvas.addEventListener("pointerleave", () => {
+    overlay.hoverLink = -1;
     hover = -1; overlay.cities.hoverMuni = -1; tip.hidden = true; dirty = true;
   });
   ovCanvas.addEventListener("wheel", (e) => {
@@ -197,6 +202,42 @@ async function main(): Promise<void> {
     }
     const muni = overlay.cities.cityAt(cam, sx, sy);
     if (muni >= 0) showCity(muni);
+  }
+
+  /** City road under the pointer (within 6 px), or -1. */
+  function linkAt(sx: number, sy: number): number {
+    const links = world.cityRoads.links;
+    let best = -1, bestD = 6;
+    for (let k = 0; k < links.length; k++) {
+      const L = links[k].line;
+      let [ax, ay] = cam.toScreen(L[0], L[1]);
+      for (let i = 2; i < L.length; i += 2) {
+        const [bx, by] = cam.toScreen(L[i], L[i + 1]);
+        const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy || 1;
+        const tt = Math.max(0, Math.min(1, ((sx - ax) * dx + (sy - ay) * dy) / len2));
+        const d = Math.hypot(sx - (ax + tt * dx), sy - (ay + tt * dy));
+        if (d < bestD) { bestD = d; best = k; }
+        ax = bx; ay = by;
+      }
+    }
+    return best;
+  }
+
+  function showLinkTip(k: number, sx: number, sy: number): void {
+    const l = world.cityRoads.links[k];
+    const A = world.munis[l.a].nameSq, B = world.munis[l.b].nameSq;
+    tip.innerHTML = `<div class="tip-title">${A} ↔ ${B}</div>
+      <table>
+        <tr><td>${tr("Road distance", "Distanca rrugore")}</td><td>${nf(l.km, 1)} km</td></tr>
+        <tr><td>${tr("Drive time", "Koha e udhëtimit")} <span class="est">${t("estimate")}</span></td><td>~${l.minutes} min</td></tr>
+        <tr><td>${tr("Straight line", "Vijë e drejtë")}</td><td>${nf(l.straightKm, 1)} km</td></tr>
+        <tr><td>${tr("On motorway / trunk road", "Në autostradë / rrugë magjistrale")}</td><td>${Math.round(l.fastShare * 100)}%</td></tr>
+      </table>
+      <div class="tip-src">${esc(LANG === "sq" ? world.cityRoads.noteSq : world.cityRoads.note)} © OpenStreetMap</div>`;
+    tip.hidden = false;
+    const r = tip.getBoundingClientRect();
+    tip.style.left = `${Math.min(sx + 16, window.innerWidth - r.width - 8)}px`;
+    tip.style.top = `${Math.min(sy + 16, window.innerHeight - r.height - 8)}px`;
   }
 
   function showTip(i: number, sx: number, sy: number): void {

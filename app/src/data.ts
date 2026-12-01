@@ -90,6 +90,9 @@ export interface Plant {
   unit: string; source: string; installedMw: number; netMw: number; year: number;
   inEroTotal: boolean; hex: number | null; precision: string; note: string | null;
 }
+export interface CityLink { a: number; b: number; km: number; minutes: number; fastShare: number; straightKm: number; line: number[] }
+export interface CityRoads { links: CityLink[]; note: string; noteSq: string; speedsKmh: Record<string, number> }
+
 export interface Borders { country: number[][]; munis: number[][][]; muniNames: string[] }
 
 export interface World {
@@ -101,6 +104,7 @@ export interface World {
   towns: Town[];
   plants: Plant[];
   roads: Record<"motorway" | "trunk" | "primary" | "rail", number[][]>;
+  cityRoads: CityRoads;
   rivers: River[];
   borders: Borders;
   /** hex centre x/y in metres relative to the grid origin (y points north) */
@@ -117,7 +121,7 @@ async function getJSON<T>(name: string): Promise<T> {
 }
 
 export async function loadWorld(): Promise<World> {
-  const [hex, rivers, borders, stats, muniFile, cityFile, plants, roads] = await Promise.all([
+  const [hex, rivers, borders, stats, muniFile, cityFile, plants, roads, cityRoads] = await Promise.all([
     getJSON<HexData>("hexes.json"),
     getJSON<River[]>("rivers.json"),
     getJSON<Borders>("borders.json"),
@@ -126,6 +130,7 @@ export async function loadWorld(): Promise<World> {
     getJSON<{ cities: City[]; towns: Town[] }>("cities.json"),
     getJSON<Plant[]>("plants.json"),
     getJSON<World["roads"]>("roads.json"),
+    getJSON<CityRoads>("cityroads.json"),
   ]);
   const W = hex.hexWidth;
   const size = W / Math.sqrt(3);
@@ -140,7 +145,7 @@ export async function loadWorld(): Promise<World> {
   }
   return {
     hex, rivers, borders, stats, munis: muniFile.munis, sections: muniFile.sections,
-    cities: cityFile.cities, towns: cityFile.towns, plants, roads, cx, cy, size, index,
+    cities: cityFile.cities, towns: cityFile.towns, plants, roads, cityRoads, cx, cy, size, index,
   };
 }
 

@@ -19,6 +19,8 @@ export class Overlay {
   private ctx: CanvasRenderingContext2D;
   private rivers: Path2D;
   private roads: Record<string, Path2D>;
+  private cityRoads: Path2D;
+  hoverLink = -1;
   private munis: Path2D;
   private country: Path2D;
   private hexPath: Path2D;
@@ -37,6 +39,7 @@ export class Overlay {
     this.ctx = canvas.getContext("2d")!;
     this.cities = new CityLayer(world);
     this.rivers = pathFrom(world.rivers.flatMap((r) => r.lines));
+    this.cityRoads = pathFrom(world.cityRoads.links.map((l) => l.line));
     this.roads = Object.fromEntries(Object.entries(world.roads).map(([k, v]) => [k, pathFrom(v)]));
     this.munis = pathFrom(world.borders.munis.flat());
     this.muniPaths = world.borders.munis.map((rings) => pathFrom(rings));
@@ -74,6 +77,19 @@ export class Overlay {
     ribbon("motorway", 45, 1.5, 8, "#efe0b4", "rgba(70,60,40,0.55)");
     if (hexCss >= 10) {
       ctx.strokeStyle = "rgba(60,55,50,0.8)"; ctx.lineWidth = Math.max(1 * dpr, 10 * z0) * px; ctx.stroke(this.roads.rail);
+    }
+
+    // city-to-city roads (routed on OSM): Civ-style paved ribbons, visible at every zoom
+    {
+      const wpx = Math.min(Math.max(2.2 * dpr, 55 * z0), 9 * dpr);
+      ctx.strokeStyle = "rgba(60,42,20,0.75)"; ctx.lineWidth = (wpx + 2 * dpr) * px; ctx.stroke(this.cityRoads);
+      ctx.strokeStyle = "#d8bd84"; ctx.lineWidth = wpx * px; ctx.stroke(this.cityRoads);
+      ctx.strokeStyle = "rgba(255,244,214,0.55)"; ctx.lineWidth = wpx * 0.28 * px; ctx.stroke(this.cityRoads);
+      if (this.hoverLink >= 0) {
+        const l = this.world.cityRoads.links[this.hoverLink];
+        const p = pathFrom([l.line]);
+        ctx.strokeStyle = "#fff3c4"; ctx.lineWidth = (wpx + 3 * dpr) * px; ctx.stroke(p);
+      }
     }
 
     ctx.strokeStyle = "rgba(70,150,220,0.95)";

@@ -1,7 +1,7 @@
 // City View: everything known about one municipality, with every number's source.
 import { fmtEur, sectionName, type World } from "./data";
 import { DISTRICT_ICON } from "./cities";
-import { dec, LANG, nf, pickSq, t } from "./i18n";
+import { dec, LANG, nf, pickSq, t, tr } from "./i18n";
 import { esc, type Drawer } from "./ui";
 
 export interface CityViewData {
@@ -66,6 +66,7 @@ export function openCityView(drawer: Drawer, w: World, cv: CityViewData, muniId:
   const eth = Object.entries(m.ethnicity).filter(([, v]) => (v ?? 0) > 0).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0));
   const unis = cv.universityNames[String(muniId)] ?? [];
   const nW = y.culture.wonders.length;
+  const roads = w.cityRoads.links.filter((l) => l.a === muniId || l.b === muniId).sort((a, b) => a.minutes - b.minutes);
   const askNote = sq
     ? `* Vlerësim i ASK. Regjistrimi 2024 numëroi ${n(m.popEnumerated)} banorë këtu; ASK publikon ${n(m.pop)} "me vlerësim". Ndarjet më poshtë përdorin shifrat e numëruara dhe kanë mbulim të ulët.`
     : `* ASK estimate. The 2024 census counted ${n(m.popEnumerated)} people here; ASK publishes ${n(m.pop)} "with estimation". Breakdowns below use the counted figures and have low coverage.`;
@@ -89,6 +90,9 @@ export function openCityView(drawer: Drawer, w: World, cv: CityViewData, muniId:
     </div>
 
     <h3>${t("Districts")}</h3>${districts}
+    ${roads.length ? `<h3>${tr("Roads to neighbouring cities", "Rrugët drejt qyteteve fqinje")}</h3>
+      <table class="kv">${roads.map((l) => `<tr><td>${esc(w.munis[l.a === muniId ? l.b : l.a].nameSq)}</td><td>${nf(l.km, 1)} km · ~${l.minutes} min</td></tr>`).join("")}</table>
+      <p class="src">${esc(LANG === "sq" ? w.cityRoads.noteSq : w.cityRoads.note)}</p>` : ""}
     ${nW ? `<h3>${t("Wonders")}</h3><ul class="plain">${y.culture.wonders.map((x) => `<li>${x.kind === "natural" ? "★" : "♜"} ${esc(pickSq(x, "name"))} <small>#${x.rank}</small></li>`).join("")}</ul>` : ""}
 
     <h3>${t("Gold by sector")} <span class="est">${t("estimate")}</span></h3>
