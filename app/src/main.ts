@@ -45,6 +45,19 @@ async function main(): Promise<void> {
   });
   let dpr = 1;
   let glDpr = 1;
+  let glDprHigh = 1;
+  // Dynamic resolution: while the map moves, the (GPU-heavy) terrain renders at 1x; 200 ms after it
+  // stops, it re-renders at full sharpness. Text and icons are on the overlay and stay crisp.
+  const GL_DPR_MOVING = 1;
+  let movingUntil = 0;
+  const sizeGL = () => {
+    glCanvas.width = Math.round(cam.width * glDpr);
+    glCanvas.height = Math.round(cam.height * glDpr);
+  };
+  const moving = () => {
+    movingUntil = performance.now() + 200;
+    if (glDpr !== Math.min(GL_DPR_MOVING, glDprHigh)) { glDpr = Math.min(GL_DPR_MOVING, glDprHigh); sizeGL(); }
+  };
   let hover = -1;
   let dirty = true;
 
@@ -54,9 +67,9 @@ async function main(): Promise<void> {
     cam.height = window.innerHeight;
     // The procedural terrain renders at up to 1.5x (it is soft anyway); the overlay with text and
     // borders stays at the full device pixel ratio so labels are crisp. Halves fragment work on 2x screens.
-    glDpr = Math.min(dpr, 1.5);
-    glCanvas.width = Math.round(cam.width * glDpr);
-    glCanvas.height = Math.round(cam.height * glDpr);
+    glDprHigh = Math.min(dpr, 1.5);
+    glDpr = glDprHigh;
+    sizeGL();
     ovCanvas.width = Math.round(cam.width * dpr);
     ovCanvas.height = Math.round(cam.height * dpr);
     dirty = true;
@@ -90,6 +103,7 @@ async function main(): Promise<void> {
       cam.zoom = Math.exp(lz);
       cam.x = from.x + (to.x - from.x) * e;
       cam.y = from.y + (to.y - from.y) * e;
+      moving();
       dirty = true;
       if (k < 1) requestAnimationFrame(step);
     };
@@ -132,6 +146,7 @@ async function main(): Promise<void> {
   // ---- frame loop: render only when something changed ----
   const frameTimes: number[] = [];
   const frame = () => {
+    if (glDpr !== glDprHigh && performance.now() > movingUntil) { glDpr = glDprHigh; sizeGL(); dirty = true; }
     if (dirty) {
       const t0 = performance.now();
       if (!dbg.skipGL) hexR.draw(cam, glDpr);
@@ -158,6 +173,7 @@ async function main(): Promise<void> {
   ovCanvas.addEventListener("pointermove", (e) => {
     const prev = pointers.get(e.pointerId);
     if (prev) {
+      moving();
       if (pointers.size === 1) cam.panPixels(e.clientX - prev.x, e.clientY - prev.y);
       prev.x = e.clientX; prev.y = e.clientY;
       if (pointers.size === 2) {
@@ -207,6 +223,7 @@ async function main(): Promise<void> {
   });
   ovCanvas.addEventListener("wheel", (e) => {
     e.preventDefault();
+    moving();
     cam.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015));
     dirty = true;
   }, { passive: false });
@@ -346,6 +363,7 @@ async function main(): Promise<void> {
     await new Promise<void>((done) => {
       const step = (t: number) => {
         gaps.push(t - last); last = t;
+        moving();
         cam.panPixels(Math.cos(t / 300) * 12, Math.sin(t / 400) * 9);
         cam.zoomAt(cam.width / 2, cam.height / 2, 1 + Math.sin(t / 500) * 0.01);
         dirty = true;

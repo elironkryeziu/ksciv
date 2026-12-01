@@ -10,18 +10,19 @@ layout(location=1) in vec2 aCenter;     // world metres
 layout(location=2) in vec4 aTerrain;    // base, relief, forest, built fraction
 layout(location=3) in vec2 aExtra;      // elevation (m), random seed
 layout(location=4) in vec4 aLens;       // lens colour rgb + flag (0 none, 1 value, 2 missing, 3 low coverage)
+layout(location=5) in vec2 aCover;      // tree-cover and cropland fractions (ESA WorldCover)
 uniform vec2 uCam; uniform float uZoom; uniform vec2 uView; uniform float uSize;
-out vec2 vLocal; flat out vec4 vTerrain; flat out vec2 vExtra; out vec2 vWorld; flat out vec4 vLens;
+out vec2 vLocal; flat out vec4 vTerrain; flat out vec2 vExtra; out vec2 vWorld; flat out vec4 vLens; flat out vec2 vCover;
 void main() {
   vec2 w = aCenter + aLocal * uSize;
   vec2 s = (w - uCam) * uZoom;              // CSS px from centre, y up
   gl_Position = vec4(s / (uView * 0.5), 0.0, 1.0);
-  vLocal = aLocal; vTerrain = aTerrain; vExtra = aExtra; vWorld = w; vLens = aLens;
+  vLocal = aLocal; vTerrain = aTerrain; vExtra = aExtra; vWorld = w; vLens = aLens; vCover = aCover;
 }`;
 
 const FS = `#version 300 es
 precision highp float;
-in vec2 vLocal; flat in vec4 vTerrain; flat in vec2 vExtra; in vec2 vWorld; flat in vec4 vLens;
+in vec2 vLocal; flat in vec4 vTerrain; flat in vec2 vExtra; in vec2 vWorld; flat in vec4 vLens; flat in vec2 vCover;
 uniform float uLensOn;   // 1 when a lens is active
 uniform float uDetail;   // 0 at country zoom (flat colours) -> 1 at city zoom (full art)
 uniform float uHexPx;    // hex width in device pixels
@@ -33,59 +34,132 @@ float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
-// distance-like measure to the hex edge: 0.866 on the edge for a pointy-top unit hex
 float hexD(vec2 p) { p = abs(p); return max(p.x, 0.5 * p.x + 0.8660254 * p.y); }
 
 vec3 baseColor(float b) {
-  if (b < 0.5) return vec3(0.42, 0.57, 0.23);      // grassland
-  if (b < 1.5) return vec3(0.74, 0.67, 0.37);      // plains (cropland)
+  if (b < 0.5) return vec3(0.47, 0.62, 0.27);      // grassland
+  if (b < 1.5) return vec3(0.74, 0.69, 0.38);      // plains (cropland)
   if (b < 2.5) return vec3(0.36, 0.49, 0.36);      // marsh
   if (b < 3.5) return vec3(0.60, 0.57, 0.52);      // rocky
   return vec3(0.18, 0.44, 0.70);                   // lake
 }
 
+// ---- fields: a world-aligned patchwork; each 420 m cell is split twice into 4 parcels ----
+vec3 fields(vec2 wp, vec3 ground, float cover, float mpp) {
+  float cm = 420.0;
+  vec2 g = wp / cm, ci = floor(g), f = fract(g);
+  bool vert = hash(ci + 2.9) < 0.5;
+  float a = vert ? f.x : f.y, b = vert ? f.y : f.x;
+  float s1 = 0.28 + 0.44 * hash(ci + 1.7);
+  float side = step(s1, a);
+  float s2 = 0.28 + 0.44 * hash(ci * 1.3 + side * 5.0 + 4.1);
+  float side2 = step(s2, b);
+  vec2 id = ci * 4.0 + vec2(side, side2 * 2.0);
+  if (hash(id + 9.0) > cover) return ground;                 // this parcel is not cropland
+  float hc = hash(id + 13.0);
+  vec3 c = hc < 0.28 ? vec3(0.86, 0.75, 0.37) : hc < 0.48 ? vec3(0.78, 0.71, 0.33)
+         : hc < 0.66 ? vec3(0.63, 0.69, 0.31) : hc < 0.84 ? vec3(0.50, 0.63, 0.27) : vec3(0.70, 0.57, 0.36);
+  // furrows along the parcel
+  float fur = sin((vert ? wp.y : wp.x) * (0.55 + 0.3 * hash(id + 3.0)));
+  c *= 0.965 + 0.035 * fur;
+  // hedges: thin dark lines at parcel edges, ~1 px wide whatever the zoom
+  float e = min(min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)), min(abs(a - s1), side > 0.5 ? 1.0 : abs(b - s2)));
+  e = min(e, side < 0.5 ? abs(b - s2) : 1.0);
+  float line = 1.0 - smoothstep(0.6, 1.4, e * cm / mpp);
+  return mix(c, vec3(0.40, 0.38, 0.22), line * 0.55);
+}
+
+// ---- trees: clumps of up to 3 trees per world cell, frontmost wins; also returns ground shadow ----
+// result.rgb = colour, result.a = 1 if a tree covers this pixel; shadow (0..1) via out param
+vec4 trees(vec2 wp, float density, float conifer, float cellM, out float shadow) {
+  // a tree reaches at most ~0.94 cell from its cell centre, so only the 4 cells whose centres
+  // surround this point can cover it (2x2 instead of 3x3: same picture, 2.25x less work)
+  vec2 ci = floor(wp / cellM - 0.5);
+  vec4 best = vec4(0.0);
+  float bestY = 1e9;
+  shadow = 0.0;
+  for (int dy = 0; dy <= 1; dy++) for (int dx = 0; dx <= 1; dx++) {
+    vec2 c = ci + vec2(float(dx), float(dy));
+    if (hash(c * 1.37 + 11.0) > density) continue;
+    vec2 ctr = (c + 0.5 + (vec2(hash(c + 3.1), hash(c + 7.7)) - 0.5) * 0.55) * cellM;
+    bool pine = hash(c + 21.0) < conifer;
+    for (int k = 0; k < 3; k++) {
+      float fk = float(k);
+      if (k != 1 && hash(c + fk * 5.3) < 0.3) continue;
+      vec2 tc = ctr + vec2((fk - 1.0) * 0.27, k == 1 ? 0.17 : 0.0) * cellM;   // middle tree sits behind
+      float r = cellM * (0.18 + 0.05 * hash(c + fk));
+      vec2 d = wp - tc;
+      // soft shadow to the lower right
+      vec2 sd = (d - vec2(0.55, -0.05) * r) / vec2(1.15 * r, 0.42 * r);
+      shadow = max(shadow, (1.0 - smoothstep(0.6, 1.0, length(sd))) * 0.35);
+      vec3 col; bool hit = false;
+      if (pine) {
+        vec2 q = d / r;                                 // trunk at q=(0,0), tip at q.y=2.1
+        float t = (q.y + 0.1) / 2.2;
+        if (t >= 0.0 && t <= 1.0 && abs(q.x) < 0.78 * (1.0 - t)) {
+          hit = true;
+          float edge = 0.78 * (1.0 - t) - abs(q.x);
+          col = q.x < 0.0 ? vec3(0.20, 0.42, 0.24) : vec3(0.12, 0.30, 0.17);
+          col *= 0.85 + 0.15 * step(0.5, fract(t * 3.0));     // tiered branches
+          col = mix(vec3(0.07, 0.16, 0.09), col, smoothstep(0.0, 0.09, edge));
+        }
+      } else {
+        vec2 cc = d - vec2(0.0, 0.85 * r);              // canopy centre above the trunk
+        float l = length(cc) / r;
+        if (l < 1.0) {
+          hit = true;
+          float hl = clamp(0.55 - dot(cc / r, vec2(0.62, -0.78)) * 0.9, 0.0, 1.0);
+          vec3 leaf = mix(vec3(0.20, 0.42, 0.16), vec3(0.24, 0.50, 0.18), hash(c + fk * 2.1));
+          col = mix(leaf * 0.78, leaf * 1.28, hl);
+          col = mix(vec3(0.10, 0.22, 0.08), col, smoothstep(1.0, 0.84, l));   // dark outline
+        } else if (abs(d.x) < 0.11 * r && d.y > -0.05 * r && d.y < 0.35 * r) {
+          hit = true; col = vec3(0.36, 0.26, 0.15);                              // trunk
+        }
+      }
+      if (hit && tc.y < bestY) { bestY = tc.y; best = vec4(col, 1.0); }
+    }
+  }
+  return best;
+}
+
 void main() {
   float base = vTerrain.x, relief = vTerrain.y, forest = vTerrain.z, built = vTerrain.w;
   float elev = vExtra.x, seed = vExtra.y;
+  float treeF = vCover.x, cropF = vCover.y;
   vec2 p = vLocal;
   vec3 col = baseColor(base);
-  // built-up land: a soft paved tint (houses are drawn as sprites on the overlay)
   col = mix(col, vec3(0.66, 0.63, 0.56), clamp(built * 0.9, 0.0, 0.45));
-  // ground texture
   float n = vnoise(vWorld / 180.0) * 0.6 + vnoise(vWorld / 60.0) * 0.4;
   col *= 0.9 + 0.2 * n;
 
-  if (base > 3.5) { // lake: waves
-    float wv = sin((p.y * 9.0 + sin(p.x * 6.0 + seed * 6.0) * 0.8)) ;
-    col += uDetail * smoothstep(0.85, 1.0, wv) * 0.12;
-  }
-  if (base > 1.5 && base < 2.5) { // marsh: reed dashes
-    vec2 g = fract(p * vec2(4.0, 6.0) + seed) - 0.5;
-    col = mix(col, vec3(0.22, 0.36, 0.25), uDetail * step(abs(g.y), 0.04) * step(abs(g.x), 0.25));
-  }
+  // ---- country zoom: flat tints ----
+  vec3 flat_ = col;
+  if (forest > 0.5) flat_ = mix(flat_, vec3(0.17, 0.36, 0.17), 0.55);
+  if (relief > 1.5) flat_ = mix(flat_, vec3(0.53, 0.48, 0.42) + (elev > 1900.0 ? 0.28 : 0.0), 0.7);
+  else if (relief > 0.5) flat_ *= 0.9;
 
-  // low zoom: tint only (forest first, so mountain rock and snow stay visible on top)
-  if (forest > 0.5) col = mix(col, vec3(0.17, 0.36, 0.17), 0.55 * (1.0 - uDetail));
-  if (relief > 1.5) col = mix(col, vec3(0.53, 0.48, 0.42) + (elev > 1900.0 ? 0.28 : 0.0), 0.7 * (1.0 - uDetail));
-  else if (relief > 0.5) col *= 1.0 - 0.10 * (1.0 - uDetail);
-
-  if (base > 0.5 && base < 1.5) { // plains: field parcels in slightly different tones, with furrows
-    vec2 q = vWorld / vec2(480.0, 340.0);
-    vec2 cell = floor(q + vec2(0.0, floor(q.x) * 0.37));
-    float h = hash(cell);
-    vec3 field = col * (0.92 + 0.14 * h);
-    if (h > 0.78) field = mix(field, vec3(0.55, 0.62, 0.30), 0.6);   // some green fields
-    float fur = sin(dot(vWorld, h > 0.5 ? vec2(0.11, 0.0) : vec2(0.0, 0.11)));
-    field *= 0.975 + 0.025 * fur;
-    vec2 f = fract(q + vec2(0.0, floor(q.x) * 0.37));
-    float hedge = 1.0 - step(0.03, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)));
-    field = mix(field, vec3(0.45, 0.42, 0.25), hedge * 0.3);
-    col = mix(col, field, uDetail);
-  }
-
+  // ---- detailed art ----
+  vec3 det = col;
   if (uDetail > 0.01) {
-    vec2 light = normalize(vec2(-0.6, 0.8));
-    if (relief > 0.5 && relief < 1.5) { // hills: three soft mounds lit from the north-west
+    float mpp = 1500.0 / max(uHexPx, 1.0);       // metres per device pixel
+    if (forest > 0.5) det = vec3(0.29, 0.45, 0.19) * (0.92 + 0.16 * n);      // forest floor
+    if (base > 3.5) {
+      float wv = sin((p.y * 9.0 + sin(p.x * 6.0 + seed * 6.0) * 0.8));
+      det += smoothstep(0.85, 1.0, wv) * 0.12;
+    } else if (base > 1.5 && base < 2.5) {
+      vec2 g = fract(p * vec2(4.0, 6.0) + seed) - 0.5;
+      det = mix(det, vec3(0.22, 0.36, 0.25), step(abs(g.y), 0.04) * step(abs(g.x), 0.25));
+    } else if (relief < 1.5 && forest < 0.5) {
+      float cover = base > 0.5 && base < 1.5 ? 0.92 : clamp(cropF * 1.25, 0.0, 0.9);
+      if (cover > 0.05) det = fields(vWorld, det, cover, mpp);
+      // grass strokes on whatever is not a field
+      vec2 gq = vWorld / 70.0, gc = floor(gq), gf = fract(gq) - 0.5;
+      float stroke = step(abs(gf.y + gf.x * 0.6 - (hash(gc) - 0.5) * 0.3), 0.045) * step(abs(gf.x), 0.3) * step(0.55, hash(gc + 4.0));
+      if (base < 0.5) det *= 1.0 - stroke * 0.12;
+    }
+    // hills: soft mounds lit from the north-west
+    if (relief > 0.5 && relief < 1.5) {
+      vec2 light = normalize(vec2(-0.6, 0.8));
       float sh = 0.0;
       for (int i = 0; i < 3; i++) {
         float fi = float(i);
@@ -94,53 +168,55 @@ void main() {
         float h = exp(-dot(d, d));
         sh += dot(-2.0 * d * h / vec2(0.36, 0.22), light) * 0.07;
       }
-      col *= 1.0 + uDetail * clamp(sh, -0.35, 0.35);
+      det *= 1.0 + clamp(sh, -0.35, 0.35);
     }
-    if (relief > 1.5) { // mountains: two or three peaks with light/dark faces and snow
+    // trees: dense in forest hexes, scattered elsewhere in proportion to tree cover; conifers up high
+    if (base < 3.5) {
+      float conifer = smoothstep(900.0, 1500.0, elev);
+      float density = forest > 0.5 ? 0.5 + 0.45 * treeF : (treeF > 0.08 ? treeF * 0.55 : 0.0);
+      if (density > 0.0) {
+        float shadow;
+        vec4 tr_ = trees(vWorld, density, conifer, forest > 0.5 ? 360.0 : 420.0, shadow);
+        det *= 1.0 - shadow;
+        if (tr_.a > 0.5 && (relief < 1.5 || p.y < -0.42)) det = tr_.rgb;
+      }
+    }
+    // mountains: peaks drawn over everything
+    if (relief > 1.5) {
       for (int i = 0; i < 3; i++) {
         float fi = float(i);
         float mx = -0.38 + 0.38 * fi + (hash(vec2(seed, fi + 7.0)) - 0.5) * 0.15;
         float my = -0.45 + 0.12 * mod(fi + 1.0, 2.0);
         float ht = 0.65 + 0.35 * hash(vec2(seed, fi + 3.0)) - 0.2 * abs(fi - 1.0);
-        float bw = 0.36;
         float t = (p.y - my) / ht;
-        float half_ = bw * (1.0 - t);
+        float half_ = 0.36 * (1.0 - t);
         if (t >= 0.0 && t <= 1.0 && abs(p.x - mx) <= half_) {
           vec3 rock = p.x < mx ? vec3(0.62, 0.57, 0.50) : vec3(0.40, 0.36, 0.32);
           float snowLine = elev > 2000.0 ? 0.45 : (elev > 1600.0 ? 0.65 : 1.1);
           if (t > snowLine) rock = p.x < mx ? vec3(0.96, 0.97, 1.0) : vec3(0.78, 0.82, 0.90);
-          col = mix(col, rock, uDetail);
+          det = rock;
         }
       }
     }
-    if (forest > 0.5) { // trees: jittered round canopies with a highlight
-      vec2 q = p * 3.2 + seed * 3.0;
-      vec2 cell = floor(q), f = fract(q) - 0.5;
-      vec2 j = vec2(hash(cell + seed), hash(cell.yx + seed)) - 0.5;
-      vec2 d = f - j * 0.4;
-      float r = length(d);
-      float inside = 1.0 - smoothstep(0.24, 0.28, r);
-      vec3 leaf = mix(vec3(0.12, 0.30, 0.12), vec3(0.24, 0.46, 0.20), clamp(0.5 - dot(d, vec2(0.7, -0.7)) * 2.0, 0.0, 1.0));
-      if (relief < 1.5 || p.y < -0.45) col = mix(col, leaf, uDetail * inside * 0.95);
-    }
   }
+  col = mix(flat_, det, uDetail);
 
   if (uLensOn > 0.5) {
     float grey = dot(col, vec3(0.299, 0.587, 0.114));
     vec3 muted = mix(vec3(grey), col, 0.25) * 0.8;
     float flag = vLens.a;
     float stripe = step(0.5, fract((gl_FragCoord.x + gl_FragCoord.y) / 9.0));
-    if (flag < 0.5) col = muted * 0.75;                                   // nothing here
-    else if (flag < 1.5) col = mix(muted, vLens.rgb, 0.85);               // value
-    else if (flag < 2.5) col = mix(vec3(0.16), vec3(0.42), stripe);       // missing: hatched
-    else col = mix(mix(muted, vLens.rgb, 0.85), vec3(0.15), stripe * 0.35); // low coverage: light hatch
+    if (flag < 0.5) col = muted * 0.75;
+    else if (flag < 1.5) col = mix(muted, vLens.rgb, 0.85);
+    else if (flag < 2.5) col = mix(vec3(0.16), vec3(0.42), stripe);
+    else col = mix(mix(muted, vLens.rgb, 0.85), vec3(0.15), stripe * 0.35);
   }
 
-  // edge: thin dark outline once hexes are large enough to see it
+  // hex edge: faint, like a board game grid
   float d = hexD(p);
   float px = 2.0 / max(uHexPx, 1.0);
   float edge = smoothstep(0.866 - px * 1.2, 0.866, d);
-  col *= 1.0 - edge * 0.35 * smoothstep(6.0, 18.0, uHexPx);
+  col *= 1.0 - edge * 0.22 * smoothstep(6.0, 18.0, uHexPx);
   outColor = vec4(col, 1.0);
 }`;
 
@@ -210,6 +286,9 @@ export class HexRenderer {
     buf(centers, 1, 2, 1);
     buf(terrain, 2, 4, 1);
     buf(extra, 3, 2, 1);
+    const cover = new Float32Array(h.count * 2);
+    for (let i = 0; i < h.count; i++) { cover[2 * i] = h.lcTree[i]; cover[2 * i + 1] = h.lcCrop[i]; }
+    buf(cover, 5, 2, 1);
     this.lensBuf = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.lensBuf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(h.count * 4), gl.DYNAMIC_DRAW);
