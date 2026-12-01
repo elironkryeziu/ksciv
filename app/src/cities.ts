@@ -1,3 +1,4 @@
+import { dec, LANG, t } from "./i18n";
 // Cities, districts, power plants and mines drawn on the overlay canvas.
 //
 // Placement: a district backed by a facility (power plant, mine, aerodrome) sits on that facility's
@@ -37,6 +38,20 @@ const SPECIALITY: Record<string, string> = {
   "Tourism Quarter": "Resort", "Tech Campus": "Tech", "Financial District": "Finance", "Real Estate": "Residential",
   "Science Campus": "Science", "Business Services": "Services", "Government Plaza": "Admin", "Campus": "College",
   "Hospital": "Health", "Entertainment Complex": "Arts", "Craft Quarter": "Craft",
+};
+
+/** Albanian tags: [city (qytet, masc.), town (qytezë, fem.)] */
+const SPECIALITY_SQ: Record<string, [string, string]> = {
+  "Farmland": ["Qytet bujqësor", "Qytezë bujqësore"], "Mine": ["Qytet minerar", "Qytezë minerare"],
+  "Industrial Zone": ["Qytet industrial", "Qytezë industriale"], "Power Plant": ["Qytet i energjisë", "Qytezë e energjisë"],
+  "Utilities": ["Qytet i shërbimeve", "Qytezë e shërbimeve"], "Builders' Yard": ["Qytet i ndërtuesve", "Qytezë e ndërtuesve"],
+  "Commercial Hub": ["Qytet tregtar", "Qytezë tregtare"], "Logistics Hub": ["Qytet logjistik", "Qytezë logjistike"],
+  "Tourism Quarter": ["Qytet turistik", "Qytezë turistike"], "Tech Campus": ["Qytet teknologjik", "Qytezë teknologjike"],
+  "Financial District": ["Qytet financiar", "Qytezë financiare"], "Real Estate": ["Qytet rezidencial", "Qytezë rezidenciale"],
+  "Science Campus": ["Qytet shkencor", "Qytezë shkencore"], "Business Services": ["Qytet shërbimesh", "Qytezë shërbimesh"],
+  "Government Plaza": ["Qytet administrativ", "Qytezë administrative"], "Campus": ["Qytet universitar", "Qytezë universitare"],
+  "Hospital": ["Qytet i shëndetësisë", "Qytezë e shëndetësisë"], "Entertainment Complex": ["Qytet i arteve", "Qytezë e arteve"],
+  "Craft Quarter": ["Qytet zejtar", "Qytezë zejtare"],
 };
 
 export interface BannerYields { food: number; production: number; gold: number; science: number; culture: number }
@@ -139,7 +154,9 @@ export class CityLayer {
         if (String(e.basis).startsWith("employment") && (!best || lq > best.lq)) best = { lq, type: d.type };
       }
       if (best && SPECIALITY[best.type]) {
-        this.speciality.set(m.id, { type: best.type, tag: `${SPECIALITY[best.type]} ${m.pop >= 50000 ? "city" : "town"}` });
+        const big = m.pop >= 50000;
+        const tag = LANG === "sq" ? SPECIALITY_SQ[best.type][big ? 0 : 1] : `${SPECIALITY[best.type]} ${big ? "city" : "town"}`;
+        this.speciality.set(m.id, { type: best.type, tag });
       }
     }
   }
@@ -242,7 +259,7 @@ export class CityLayer {
         if (!onScreen(sx, sy)) continue;
         const glyph = p.source === "wind" ? "🌬" : p.source === "solar" ? "☀" : p.source === "hydro" ? "💧" : "⚡";
         disc(sx - r * 0.9, sy - r * 0.9, "#c9a01c", glyph);
-        if (hexCss >= 36) this.label(ctx, sx - r * 0.9, sy + r * 0.6, `${p.mw >= 10 ? Math.round(p.mw) : p.mw.toFixed(1)} MW`, 10);
+        if (hexCss >= 36) this.label(ctx, sx - r * 0.9, sy + r * 0.6, `${p.mw >= 10 ? Math.round(p.mw) : dec(p.mw.toFixed(1))} MW`, 10);
       }
       if (hexCss >= 26) {
         for (const d of this.districts) {
@@ -251,7 +268,7 @@ export class CityLayer {
           const ic = DISTRICT_ICON[d.type] ?? { glyph: "?", color: "#666" };
           if (d.type === "Aerodrome") this.runway(ctx, sx, sy, hexCss);
           else disc(sx, sy, ic.color, ic.glyph);
-          if (hexCss >= 70) this.label(ctx, sx, sy + r + 9, d.type, 10);
+          if (hexCss >= 70) this.label(ctx, sx, sy + r + 9, t(d.type), 10);
         }
       }
     }
@@ -335,7 +352,7 @@ export class CityLayer {
     const arrow = growth === null ? "" : growth >= 0 ? " ▲" : " ▼";
     const pw = textWidth(ctx, popFont, pop + arrow) + 14;
     const nw = textWidth(ctx, nameFont, c.name);
-    const gText = level >= 1 ? (growth === null ? "—" : `${growth >= 0 ? "+" : "−"}${Math.abs(growth * 100).toFixed(1)}%`) : "";
+    const gText = level >= 1 ? (growth === null ? "—" : `${growth >= 0 ? "+" : "−"}${dec(Math.abs(growth * 100).toFixed(1))}%`) : "";
     const gw = gText ? textWidth(ctx, `bold ${fs - 3}px "Trebuchet MS", sans-serif`, gText) + 12 : 0;
     const iconW = level >= 2 ? fs * 1.6 + 6 : 0;
     const h = fs * 1.75;
@@ -453,8 +470,8 @@ export class CityLayer {
 }
 
 function fmtK(v: number): string {
-  if (v >= 1e6) return `${(v / 1e6).toFixed(1)}M`;
+  if (v >= 1e6) return dec(`${(v / 1e6).toFixed(1)}M`);
   if (v >= 1e4) return `${Math.round(v / 1e3)}K`;
-  if (v >= 1e3) return `${(v / 1e3).toFixed(1)}K`;
+  if (v >= 1e3) return dec(`${(v / 1e3).toFixed(1)}K`);
   return `${Math.round(v)}`;
 }

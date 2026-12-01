@@ -3,7 +3,9 @@ import { Camera } from "./camera";
 import { fmtEur, fmtPop, hexAt, loadWorld, type World } from "./data";
 import { HexRenderer } from "./hexgl";
 import { Overlay } from "./overlay";
-import { fmtValue, type Lens } from "./lenses";
+import { fmtValue, localizeLenses, type Lens } from "./lenses";
+import { LANG, nf, setLang, t } from "./i18n";
+import { sectionName } from "./data";
 import { mountLensUI } from "./lensui";
 import { Drawer, topbarButton } from "./ui";
 import { openWonders, WonderLayer } from "./wonders";
@@ -12,8 +14,8 @@ import { openAdvisors, type Advisor } from "./advisors";
 import { buildColumns, openExplorer } from "./explorer";
 import { openHelp, type SourcesFile } from "./help";
 
-const BASE_LABEL = ["Grassland", "Plains (cropland)", "Marsh", "Rocky", "Lake"];
-const RELIEF_LABEL = ["", "Hills", "Mountains"];
+const BASE_LABEL = ["Grassland", "Plains (cropland)", "Marsh", "Rocky", "Lake"].map((s) => t(s));
+const RELIEF_LABEL = ["", "Hills", "Mountains"].map((s) => (s ? t(s) : s));
 
 async function main(): Promise<void> {
   const glCanvas = document.querySelector<HTMLCanvasElement>("#map")!;
@@ -25,7 +27,7 @@ async function main(): Promise<void> {
   try {
     world = await loadWorld();
   } catch (e) {
-    status.textContent = `Could not load map data (${(e as Error).message}). Run "make data" first.`;
+    status.textContent = t('Could not load map data ({e}). Run "make data" first.', { e: (e as Error).message });
     return;
   }
   status.remove();
@@ -33,7 +35,7 @@ async function main(): Promise<void> {
   const cam = new Camera();
   const hexR = new HexRenderer(glCanvas, world);
   const overlay = new Overlay(ovCanvas, world);
-  const lenses = await (await fetch(`${import.meta.env.BASE_URL}data/lenses.json`)).json() as Lens[];
+  const lenses = localizeLenses(await (await fetch(`${import.meta.env.BASE_URL}data/lenses.json`)).json() as Lens[]);
   const { state: lensState, select: selectLens, custom: customLens } = mountLensUI(world, lenses, (colors, st) => {
     hexR.setLens(colors);
     overlay.muniLens = st.lens?.level === "muni";
@@ -92,14 +94,14 @@ async function main(): Promise<void> {
     requestAnimationFrame(step);
   };
   const showWonders = () => drawer.current === "wonders" ? drawer.close() : openWonders(drawer, world, wonders, flyTo, redraw);
-  topbarButton("wonders", "Wonders", "W", showWonders);
+  topbarButton("wonders", t("Wonders"), "W", showWonders);
   const advisors = await (await fetch(`${import.meta.env.BASE_URL}data/advisors.json`)).json() as Advisor[];
   const showAdvisors = () => drawer.current === "advisors" ? drawer.close()
     : openAdvisors(drawer, advisors, (lens, hex) => {
       if (lens) selectLens(lens);
       if (hex !== null) flyTo(hex, 0.03);
     });
-  topbarButton("advisors", "Advisors", "A", showAdvisors);
+  topbarButton("advisors", t("Advisors"), "A", showAdvisors);
   const cityData = await (await fetch(`${import.meta.env.BASE_URL}data/cityview.json`)).json() as CityViewData;
   overlay.cities.yields = cityData.munis.map((y) => ({ food: y.food.value, production: y.production.value,
     gold: y.gold.value, science: y.science.value, culture: y.culture.value }));
@@ -205,27 +207,27 @@ async function main(): Promise<void> {
     const pct = (v: number) => `${Math.round(v * 100)}%`;
     const st = world.stats;
     const m = world.munis[h.muni[i]];
-    const sec = st.goldTop[i] >= 0 ? world.sections.names[st.enums.sections[st.goldTop[i]]] : "";
+    const sec = st.goldTop[i] >= 0 ? sectionName(world, st.enums.sections[st.goldTop[i]]) : "";
     const resid = st.popResidualShare[i];
     const L = lensState.lens;
     const lensRow = L && lensState.values
       ? `<div class="tip-lens"><span>${L.label}${lensState.group ? ` (${lensState.group})` : ""}</span><b>${
-        L.scale === "categorical" ? (L.categories ?? [])[lensState.values[i] as number] : `${fmtValue(lensState.values[i], L)} ${L.unit.startsWith("share") ? "" : L.unit}`}</b></div>`
+        L.scale === "categorical" ? (L.categories ?? [])[lensState.values[i] as number] : `${fmtValue(lensState.values[i], L)} ${L.share ? "" : L.unit}`}</b></div>`
       : "";
     tip.innerHTML = `
       <div class="tip-title">${m.nameSq} <span class="tip-sr">${m.nameSrLatn}</span></div>${lensRow}
-      <div class="tip-sub">${terrain}${h.forest[i] ? " · forest" : ""}${h.river[i] ? " · river" : ""}</div>
+      <div class="tip-sub">${terrain}${h.forest[i] ? ` · ${t("forest")}` : ""}${h.river[i] ? ` · ${t("river")}` : ""}</div>
       <table>
-        <tr><td>Population</td><td>${fmtPop(st.pop[i])}${resid > 0.5 ? ' <span class="warn" title="Most of this hex\'s population comes from the municipal remainder (unlocated settlements or ASK estimate), spread by building count">≈</span>' : ""}</td></tr>
-        <tr><td>Gold <span class="est">estimate</span></td><td>${fmtEur(st.gold[i])}${m.goldConfidence === "low" ? ' <span class="warn" title="Low confidence: census counts here are enumerated-only">!</span>' : ""}</td></tr>
-        ${sec ? `<tr><td>Main gold source</td><td>${sec}</td></tr>` : ""}
-        ${st.mwNet[i] > 0 ? `<tr><td>Power (net)</td><td>${st.mwNet[i]} MW</td></tr>` : ""}
-        ${st.mineHa[i] > 0 ? `<tr><td>Mine / quarry</td><td>${Math.round(st.mineHa[i])} ha</td></tr>` : ""}
-        <tr><td>Buildings (OSM)</td><td>${st.buildings[i].toLocaleString()}</td></tr>
-        <tr><td>Elevation</td><td>${h.elev[i].toLocaleString()} m</td></tr>
-        <tr><td>Tree / crop / built</td><td>${pct(h.lcTree[i])} / ${pct(h.lcCrop[i])} / ${pct(h.lcBuilt[i])}</td></tr>
+        <tr><td>${t("Population")}</td><td>${fmtPop(st.pop[i])}${resid > 0.5 ? ` <span class="warn" title="${t("Most of this hex's population comes from the municipal remainder (unlocated settlements or ASK estimate), spread by building count")}">≈</span>` : ""}</td></tr>
+        <tr><td>${t("Gold")} <span class="est">${t("estimate")}</span></td><td>${fmtEur(st.gold[i])}${m.goldConfidence === "low" ? ` <span class="warn" title="${t("Low confidence: census counts here are enumerated-only")}">!</span>` : ""}</td></tr>
+        ${sec ? `<tr><td>${t("Main gold source")}</td><td>${sec}</td></tr>` : ""}
+        ${st.mwNet[i] > 0 ? `<tr><td>${t("Power (net)")}</td><td>${nf(st.mwNet[i], 1)} MW</td></tr>` : ""}
+        ${st.mineHa[i] > 0 ? `<tr><td>${t("Mine / quarry")}</td><td>${Math.round(st.mineHa[i])} ha</td></tr>` : ""}
+        <tr><td>${t("Buildings (OSM)")}</td><td>${nf(st.buildings[i])}</td></tr>
+        <tr><td>${t("Elevation")}</td><td>${nf(h.elev[i])} m</td></tr>
+        <tr><td>${t("Tree / crop / built")}</td><td>${pct(h.lcTree[i])} / ${pct(h.lcCrop[i])} / ${pct(h.lcBuilt[i])}</td></tr>
       </table>
-      <div class="tip-src">ASK Census 2024 · ASK GDP 2024 (gold = modelled estimate) · ERO 2025 · Copernicus DEM · ESA WorldCover 2021 · © OpenStreetMap</div>`;
+      <div class="tip-src">${t("ASK Census 2024 · ASK GDP 2024 (gold = modelled estimate) · ERO 2025 · Copernicus DEM · ESA WorldCover 2021 · © OpenStreetMap")}</div>`;
     tip.hidden = false;
     const r = tip.getBoundingClientRect();
     tip.style.left = `${Math.min(sx + 16, window.innerWidth - r.width - 8)}px`;
@@ -266,10 +268,11 @@ async function main(): Promise<void> {
     open: (m) => showCity(m),
     paint: (l) => customLens(l!),
   });
-  topbarButton("explorer", "Explorer", "E", showExplorer);
+  topbarButton("explorer", t("Explorer"), "E", showExplorer);
   const sources = await (await fetch(`${import.meta.env.BASE_URL}data/sources.json`)).json() as SourcesFile;
   const showHelp = () => drawer.current === "help" ? drawer.close() : openHelp(drawer, sources);
-  topbarButton("help", "Sources", "?", showHelp);
+  topbarButton("help", t("Sources"), "?", showHelp);
+  mountLangSwitch();
   (window as unknown as Record<string, unknown>).__cam = cam;
   (window as unknown as Record<string, unknown>).__world = world;
   (window as unknown as Record<string, unknown>).__open = (id: string, arg?: number) => {
@@ -281,5 +284,25 @@ async function main(): Promise<void> {
   };
   (window as unknown as Record<string, unknown>).__redraw = () => { dirty = true; };
 }
+
+/** EN / SQ switch in the top bar. */
+function mountLangSwitch(): void {
+  const bar = document.querySelector(".topbar-actions")!;
+  const box = document.createElement("div");
+  box.className = "lang";
+  box.title = t("Language");
+  for (const l of ["en", "sq"] as const) {
+    const b = document.createElement("button");
+    b.textContent = l.toUpperCase();
+    b.className = l === LANG ? "on" : "";
+    b.addEventListener("click", () => { if (l !== LANG) setLang(l); });
+    box.append(b);
+  }
+  bar.append(box);
+}
+
+// static text in index.html
+document.querySelector(".topbar .sub")!.textContent = t("Kosovo on a 1.5 km hex grid, built from public data");
+document.querySelector("#status")!.textContent = t("Loading map…");
 
 main();

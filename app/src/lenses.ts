@@ -2,6 +2,7 @@
 // Flags packed in the 4th channel: 0 = nothing here (dimmed), 1 = value, 2 = missing (hatched),
 // 3 = value with low coverage (light hatch).
 import type { World } from "./data";
+import { LANG, nf, t } from "./i18n";
 
 export interface Lens {
   id: string;
@@ -19,6 +20,9 @@ export interface Lens {
   source: string;
   note: string;
   nullMeans?: "none" | "missing";
+  /** values are shares (0..1), formatted as % */
+  share?: boolean;
+  sq?: { label: string; group: string; unit: string; note: string; categories?: string[] };
   missing: number;
   min: number | null;
   max: number | null;
@@ -111,14 +115,26 @@ export function lensColors(w: World, lens: Lens, group?: string): { colors: Floa
 }
 
 export function fmtValue(v: number | null, lens: Lens): string {
-  if (v === null || !Number.isFinite(v)) return lens.nullMeans === "none" ? "none" : "missing";
-  if (lens.unit.startsWith("share")) return `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`;
-  if (Math.abs(v) >= 1000) return Math.round(v).toLocaleString();
-  if (Math.abs(v) >= 10) return v.toFixed(0);
-  if (Math.abs(v) >= 1) return v.toFixed(1);
-  return v.toFixed(2);
+  if (v === null || !Number.isFinite(v)) return lens.nullMeans === "none" ? t("none") : t("missing");
+  if (lens.share ?? lens.unit.startsWith("share")) return `${nf(v * 100, v < 0.1 ? 1 : 0)}%`;
+  if (Math.abs(v) >= 1000) return nf(v);
+  if (Math.abs(v) >= 10) return nf(v);
+  if (Math.abs(v) >= 1) return nf(v, 1);
+  return nf(v, 2);
 }
 
 export function gradientCss(palette: string): string {
   return `linear-gradient(90deg, ${PALETTES[palette].join(", ")})`;
+}
+
+/** Mark share lenses and switch their texts to Albanian when that language is active. */
+export function localizeLenses(lenses: Lens[]): Lens[] {
+  for (const l of lenses) {
+    l.share = l.unit.startsWith("share");
+    if (LANG === "sq" && l.sq) {
+      l.label = l.sq.label; l.group = l.sq.group; l.unit = l.sq.unit; l.note = l.sq.note;
+      if (l.sq.categories) l.categories = l.sq.categories;
+    }
+  }
+  return lenses;
 }

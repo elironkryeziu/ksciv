@@ -93,6 +93,38 @@ def main():
                              "ASK estimate (low census enumeration)", "A hex-level input is missing"],
               "hatched": [2, 3], "source": "Derived from all inputs", "note": ""})
 
+    # Albanian text for every lens (label, group, unit, note, categories)
+    SQ = {
+        "population": ("Dendësia e popullsisë", "Njerëzit", "banorë/km²", ""),
+        "gold": ("Ari: BPV e vlerësuar", "Ekonomia", "mijë €/km²",
+                 "Kosova nuk publikon BPV sipas komunave; ky është një model i dokumentuar, totali i të cilit është i barabartë me BPV-në e 2024."),
+        "nightlights": ("Dritat e natës", "Ekonomia", "DN (0–63)", ""),
+        "education": ("Arsimi i lartë", "Njerëzit", "pjesë e moshës 15+", ""),
+        "age": ("Mosha 65+", "Njerëzit", "pjesë e popullsisë", ""),
+        "youth": ("Mosha 0–14", "Njerëzit", "pjesë e popullsisë", ""),
+        "energy": ("Prodhimi i energjisë", "Infrastruktura", "MW neto",
+                   "Gjashtëkëndëshat pa central të gjetur janë bosh. 23 njësi të vogla (82 MW neto) nuk u gjetën në hartë."),
+        "mining": ("Minierat dhe guroret", "Infrastruktura", "ha", ""),
+        "transport": ("Transporti", "Infrastruktura", "indeks (km të peshuar)", ""),
+        "protected": ("Zonat e mbrojtura", "Natyra", "pjesë e gjashtëkëndëshit",
+                      "WDPA nuk ka shkarkim për Kosovën; zonat e OSM përputhen brenda 0,1% me ligjet themeluese të dy parqeve kombëtare."),
+        "heritage": ("Trashëgimia e listuar", "Kultura", "vende", "Statuset shfaqen siç janë regjistruar në Wikidata."),
+        "temperature": ("Temperatura mesatare", "Klima", "°C (1981–2010)", ""),
+        "precipitation": ("Reshjet", "Klima", "mm/vit (1981–2010)", ""),
+        "flood": ("Rreziku nga përmbytjet (100 vjet)", "Rreziqet", "pjesë e tokës së përmbytur",
+                  "Vetëm përmbytje të modeluara të lumenjve; nuk është hartë zyrtare kombëtare e përmbytjeve."),
+        "seismic": ("Rreziku nga tërmetet", "Rreziqet", "PGA g (475 vjet)", ""),
+        "ethnicity": ("Regjistrimi: përkatësia etnike", "Njerëzit", "pjesë e popullsisë",
+                      "Lente neutrale e regjistrimit: zgjidhni një grup për të parë pjesën e tij. Nuk përdoret askund në lojë."),
+        "coverage": ("Mbulimi i të dhënave", "Të dhënat", "", ""),
+    }
+    for l in L:
+        lab, grp, unit, note = SQ[l["id"]]
+        l["sq"] = {"label": lab, "group": grp, "unit": unit, "note": note}
+    next(l for l in L if l["id"] == "coverage")["sq"]["categories"] = ["Regjistrim i plotë, vendbanimet të gjetura",
+                                 "Popullsia kryesisht e shpërndarë sipas ndërtesave (vendbanime pa vendndodhje)",
+                                 "Vlerësim i ASK (numërim i ulët në regjistrim)", "Mungon një e dhënë e gjashtëkëndëshit"]
+
     # summary
     rows = []
     for l in L:

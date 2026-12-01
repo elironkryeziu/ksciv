@@ -1,5 +1,6 @@
 // Lens picker (left panel) and legend (bottom left).
 import type { World } from "./data";
+import { nf, t } from "./i18n";
 import { fmtValue, gradientCss, lensColors, PALETTES, type Lens, type LensScale } from "./lenses";
 
 export interface LensState {
@@ -17,7 +18,7 @@ export function mountLensUI(
   const state: LensState = { lens: null, values: null, scale: null };
   const panel = document.createElement("nav");
   panel.className = "lens-panel";
-  panel.innerHTML = `<div class="panel-title">Lenses <span class="kbd">L</span></div>`;
+  panel.innerHTML = `<div class="panel-title">${t("Lenses")} <span class="kbd">L</span></div>`;
   const legend = document.createElement("div");
   legend.className = "legend";
   legend.hidden = true;
@@ -33,7 +34,7 @@ export function mountLensUI(
     for (const l of lenses.filter((x) => x.group === g)) {
       const b = document.createElement("button");
       b.className = "lens-btn";
-      b.innerHTML = `<span class="sw" style="background:${gradientCss(l.palette)}"></span>${l.label}${l.level === "muni" ? ' <span class="lvl">municipal</span>' : ""}`;
+      b.innerHTML = `<span class="sw" style="background:${gradientCss(l.palette)}"></span>${l.label}${l.level === "muni" ? ` <span class="lvl">${t("municipal")}</span>` : ""}`;
       b.onclick = () => select(state.lens?.id === l.id ? null : l);
       buttons.set(l.id, b);
       panel.append(b);
@@ -63,25 +64,25 @@ export function mountLensUI(
       body = (l.categories ?? []).map((c, i) => {
         const n = (l.values as number[]).filter((v) => v === i).length;
         const hatch = l.hatched?.includes(i) ? " hatch" : "";
-        return `<div class="cat"><span class="chip${hatch}" style="background:${PALETTES.categorical[i]}"></span>${c} <b>${n.toLocaleString()}</b></div>`;
+        return `<div class="cat"><span class="chip${hatch}" style="background:${PALETTES.categorical[i]}"></span>${c} <b>${nf(n)}</b></div>`;
       }).join("");
     } else if (state.scale) {
       const s = state.scale;
       const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => `<span>${fmtValue(s.inv(t), l)}</span>`).join("");
       body = `<div class="ramp" style="background:${gradientCss(l.palette)}"></div><div class="ticks">${ticks}</div>
-        <div class="unit">${l.unit}${l.scale !== "linear" ? ` · ${l.scale} scale` : ""}</div>`;
+        <div class="unit">${l.unit}${l.scale !== "linear" ? ` · ${t(`${l.scale} scale`)}` : ""}</div>`;
     }
     const select = l.groups
-      ? `<label class="grp">Group <select>${Object.keys(l.groups).map((g) => `<option${g === state.group ? " selected" : ""}>${g}</option>`).join("")}</select></label>`
+      ? `<label class="grp">${t("Group")} <select>${Object.keys(l.groups).map((g) => `<option${g === state.group ? " selected" : ""}>${g}</option>`).join("")}</select></label>`
       : "";
     const missing = l.nullMeans === "none"
-      ? `<div class="miss"><span class="chip dim"></span>none present: ${l.missing.toLocaleString()} hexes</div>`
-      : `<div class="miss"><span class="chip hatch"></span>missing: ${l.missing.toLocaleString()} ${l.level === "muni" ? "municipalities" : "hexes"}</div>`;
+      ? `<div class="miss"><span class="chip dim"></span>${t("none present: {n} hexes", { n: nf(l.missing) })}</div>`
+      : `<div class="miss"><span class="chip hatch"></span>${t(l.level === "muni" ? "missing: {n} municipalities" : "missing: {n} hexes", { n: nf(l.missing) })}</div>`;
     const low = l.lowCoverage?.length
-      ? `<div class="miss"><span class="chip hatch light"></span>ASK estimate / low enumeration: ${l.lowCoverage.map((i) => w.munis[i].nameSq).join(", ")}</div>`
+      ? `<div class="miss"><span class="chip hatch light"></span>${t("ASK estimate / low enumeration: {list}", { list: l.lowCoverage.map((i) => w.munis[i].nameSq).join(", ") })}</div>`
       : "";
     legend.innerHTML = `<div class="legend-title">${l.label}</div>${select}${body}${l.scale !== "categorical" ? missing : ""}${low}
-      ${l.note ? `<div class="note">${l.note}</div>` : ""}<div class="src">Source: ${l.source}</div>`;
+      ${l.note ? `<div class="note">${l.note}</div>` : ""}<div class="src">${t("Source")}: ${l.source}</div>`;
     legend.querySelector("select")?.addEventListener("change", (e) => select2((e.target as HTMLSelectElement).value));
   }
   const select2 = (g: string) => select(state.lens, g);

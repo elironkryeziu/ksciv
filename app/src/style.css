@@ -225,3 +225,8 @@ ul.notes2 { padding-left: 18px; margin: 4px 0; } ul.notes2 li { margin: 3px 0; c
 
 /* the hidden attribute must win over display rules above */
 [hidden] { display: none !important; }
+
+/* language switch */
+.lang { display: flex; margin-left: 6px; border: 1px solid #5a4a28; border-radius: 4px; overflow: hidden; }
+.lang button { font: inherit; font-size: 12px; padding: 5px 8px; background: #1c2630; color: var(--muted); border: none; cursor: pointer; }
+.lang button.on { background: linear-gradient(#3d4b2a, #2a3320); color: #fff; }

@@ -61,6 +61,14 @@ SECTION_NAME = {
     "O": "Public administration", "P": "Education", "Q": "Health & social work",
     "R": "Arts & recreation", "S": "Other services",
 }
+SECTION_NAME_SQ = {
+    "A": "Bujqësia, pylltaria dhe peshkimi", "B": "Xehetaria dhe guroret", "C": "Industria përpunuese", "D": "Energjia",
+    "E": "Uji dhe mbeturinat", "F": "Ndërtimtaria", "G": "Tregtia", "H": "Transporti dhe magazinimi",
+    "I": "Akomodimi dhe ushqimi", "J": "Informacioni dhe komunikimi", "K": "Financat dhe sigurimet",
+    "L": "Patundshmëritë", "M": "Veprimtari profesionale dhe shkencore", "N": "Shërbime administrative",
+    "O": "Administrata publike", "P": "Arsimi", "Q": "Shëndetësia dhe puna sociale",
+    "R": "Arti dhe rekreacioni", "S": "Shërbime të tjera",
+}
 
 
 def main():
@@ -234,7 +242,7 @@ def main():
     units.drop(columns="geometry").to_parquet(WORK / "ero_units.parquet")
     pd.DataFrame(gold_muni_sec, columns=SECTIONS).to_parquet(WORK / "gold_muni_sector.parquet")
     (WORK / "districts.json").write_text(json.dumps(districts, ensure_ascii=False))
-    (WORK / "sections.json").write_text(json.dumps({"names": SECTION_NAME, "districts": DISTRICT}))
+    (WORK / "sections.json").write_text(json.dumps({"names": SECTION_NAME, "namesSq": SECTION_NAME_SQ, "districts": DISTRICT}))
     gm = gold_muni_sec.sum(axis=1)
     order = np.argsort(-gm)
     log("econ", "top gold: " + ", ".join(f"{stats.name_sq[i]} €{gm[i] / 1e6:.2f}bn" for i in order[:5]))

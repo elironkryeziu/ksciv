@@ -1,3 +1,4 @@
+import { dec, LANG } from "./i18n";
 // Loads the static files written by the Python pipeline (public/data/*.json).
 
 export interface HexData {
@@ -95,7 +96,7 @@ export interface World {
   hex: HexData;
   stats: HexStats;
   munis: Muni[];
-  sections: { names: Record<string, string>; districts: Record<string, string> };
+  sections: { names: Record<string, string>; namesSq?: Record<string, string>; districts: Record<string, string> };
   cities: City[];
   towns: Town[];
   plants: Plant[];
@@ -177,14 +178,20 @@ export function neighbours(w: World, i: number): number[] {
 
 export function fmtPop(n: number): string {
   if (n >= 100000) return `${Math.round(n / 1000)}k`;
-  if (n >= 10000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
-  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
+  if (n >= 10000) return dec(`${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`);
+  if (n >= 1000) return dec(`${(n / 1000).toFixed(1)}k`);
   return `${Math.round(n)}`;
 }
 
 /** thousand EUR -> "€2.01bn" / "€35.2m" */
 export function fmtEur(k: number): string {
-  if (k >= 1e6) return `€${(k / 1e6).toFixed(2)}bn`;
-  if (k >= 1e3) return `€${(k / 1e3).toFixed(1)}m`;
-  return `€${Math.round(k)}k`;
+  const sq = LANG === "sq";
+  if (k >= 1e6) return `€${dec((k / 1e6).toFixed(2))}${sq ? " mld" : "bn"}`;
+  if (k >= 1e3) return `€${dec((k / 1e3).toFixed(1))}${sq ? " mln" : "m"}`;
+  return `€${Math.round(k)}${sq ? " mijë" : "k"}`;
+}
+
+/** NACE section display name in the active language. */
+export function sectionName(w: World, code: string): string {
+  return (LANG === "sq" ? w.sections.namesSq?.[code] : undefined) ?? w.sections.names[code];
 }

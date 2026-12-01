@@ -108,7 +108,11 @@ def main():
         for i, w in enumerate(ranked):
             w["rank"] = i + 1
     wonders.sort(key=lambda w: (w["kind"], w["rank"]))
-    write_json(OUT / "wonders.json", {"rule": __doc__.split("Score (shown in the app with its parts):")[1].strip(),
+    rule_sq = ("niveli + madhësia + fama. Niveli: pjesë e Trashëgimisë Botërore të UNESCO-s 3, park kombëtar 2, "
+               "zonë tjetër e mbrojtur / pikë natyrore / trashëgimi e listuar 1 (sipas kategorisë ligjore). "
+               "Madhësia (vetëm natyrore): log10(sipërfaqja në ha brenda Kosovës + 1); 0 kur OSM e ka si vijë. "
+               "Fama: numri i botimeve në Wikipedia ÷ 10. Mrekullitë natyrore dhe kulturore renditen veçmas.")
+    write_json(OUT / "wonders.json", {"ruleSq": rule_sq, "rule": __doc__.split("Score (shown in the app with its parts):")[1].strip(),
                                       "wonders": wonders})
     for kind in ("natural", "cultural"):
         log("wonders", f"{kind}: " + "; ".join(f"{w['rank']}. {w['nameEn']} {w['score']['total']}"

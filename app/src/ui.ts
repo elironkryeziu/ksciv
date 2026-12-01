@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 // Shared UI pieces: the right-hand drawer and the top-bar buttons that open it.
 
 export class Drawer {
@@ -11,7 +12,7 @@ export class Drawer {
     this.el = document.createElement("aside");
     this.el.className = "drawer";
     this.el.hidden = true;
-    this.el.innerHTML = `<header><h2></h2><button class="close" title="Close (Esc)">×</button></header><div class="drawer-body"></div>`;
+    this.el.innerHTML = `<header><h2></h2><button class="close" title="${t("Close (Esc)")}">×</button></header><div class="drawer-body"></div>`;
     document.body.append(this.el);
     this.body = this.el.querySelector(".drawer-body")!;
     this.titleEl = this.el.querySelector("h2")!;

@@ -1,5 +1,7 @@
 # Kosovo Civ
 
+[Shqip](README.sq.md)
+
 A Civilization-style hex map of Kosovo built from real public data. It's a static site with no backend: every number
 is computed ahead of time by the Python pipeline into `public/data/`.
 

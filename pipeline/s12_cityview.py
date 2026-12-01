@@ -42,7 +42,7 @@ def main():
     her_n = her.assign(m=hex_muni[her.hex.to_numpy()]).groupby("m").size().reindex(range(len(mgeo))).fillna(0).astype(int)
     won_by = {}
     for w in wonders:
-        won_by.setdefault(int(hex_muni[w["hex"]]), []).append({"name": w["nameEn"], "kind": w["kind"], "rank": w["rank"], "qid": w["qid"]})
+        won_by.setdefault(int(hex_muni[w["hex"]]), []).append({"name": w["nameEn"], "nameSq": w.get("nameSq") or w["nameEn"], "kind": w["kind"], "rank": w["rank"], "qid": w["qid"]})
     prot = by((ctx.protected_share * area_ha).to_numpy())
 
     rows = []

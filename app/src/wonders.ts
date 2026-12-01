@@ -1,3 +1,4 @@
+import { LANG, nf, t } from "./i18n";
 // Wonders: medallions on the map and a ranked list in the drawer.
 import type { Camera } from "./camera";
 import type { World } from "./data";
@@ -22,8 +23,8 @@ export interface Wonder {
 }
 
 const CATEGORY_LABEL: Record<string, string> = {
-  national_park: "National park", protected: "Protected area", landmark: "Natural landmark",
-  unesco: "UNESCO World Heritage component", heritage: "Listed heritage",
+  national_park: t("National park"), protected: t("Protected area"), landmark: t("Natural landmark"),
+  unesco: t("UNESCO World Heritage component"), heritage: t("Listed heritage"),
 };
 
 export class WonderLayer {
@@ -31,8 +32,10 @@ export class WonderLayer {
   private w: World;
   private list: Wonder[];
   readonly rule: string;
+  readonly ruleSq: string;
 
-  constructor(w: World, data: { rule: string; wonders: Wonder[] }) {
+  constructor(w: World, data: { rule: string; ruleSq?: string; wonders: Wonder[] }) {
+    this.ruleSq = data.ruleSq ?? data.rule;
     this.w = w;
     this.list = data.wonders;
     this.rule = data.rule;
@@ -136,21 +139,21 @@ export class WonderLayer {
 
 export function wonderCard(w: World, won: Wonder): string {
   const muni = w.munis[w.hex.muni[won.hex]];
-  const names = [won.nameSq, won.nameSr].filter(Boolean).map((n) => esc(n)).join(" · ");
+  const names = [LANG === "sq" ? won.nameEn : won.nameSq, won.nameSr].filter(Boolean).map((n) => esc(n)).join(" · ");
   return `
     <div class="wonder-card ${won.kind}">
       <div class="wc-head"><span class="wc-rank">#${won.rank}</span><div>
-        <div class="wc-name">${esc(won.nameEn)}</div>
+        <div class="wc-name">${esc(LANG === "sq" ? won.nameSq ?? won.nameEn : won.nameEn)}</div>
         <div class="wc-sub">${names}</div>
         <div class="wc-sub">${CATEGORY_LABEL[won.category] ?? won.category} · ${esc(muni.nameSq)}</div>
       </div></div>
       <table class="score">
-        <tr><td>Tier</td><td>${won.score.tier}</td></tr>
-        ${won.kind === "natural" ? `<tr><td>Size (log₁₀ ha)</td><td>${won.score.size}${won.areaHa ? ` <small>${won.areaHa.toLocaleString()} ha</small>` : " <small>mapped as a line</small>"}</td></tr>` : ""}
-        <tr><td>Fame (sitelinks ÷ 10)</td><td>${won.score.fame} <small>${won.sitelinks} wikis</small></td></tr>
-        <tr class="tot"><td>Score</td><td>${won.score.total}</td></tr>
+        <tr><td>${t("Tier")}</td><td>${won.score.tier}</td></tr>
+        ${won.kind === "natural" ? `<tr><td>${t("Size (log₁₀ ha)")}</td><td>${nf(won.score.size, 2)}${won.areaHa ? ` <small>${nf(won.areaHa)} ha</small>` : ` <small>${t("mapped as a line")}</small>`}</td></tr>` : ""}
+        <tr><td>${t("Fame (sitelinks ÷ 10)")}</td><td>${nf(won.score.fame, 1)} <small>${won.sitelinks} ${t("wikis")}</small></td></tr>
+        <tr class="tot"><td>${t("Score")}</td><td>${nf(won.score.total, 2)}</td></tr>
       </table>
-      ${won.designations?.length ? `<div class="wc-des">Designations (as recorded in Wikidata): ${won.designations.map(esc).join("; ")}</div>` : ""}
+      ${won.designations?.length ? `<div class="wc-des">${t("Designations (as recorded in Wikidata)")}: ${won.designations.map(esc).join("; ")}</div>` : ""}
       ${won.note ? `<div class="wc-des">${esc(won.note)}</div>` : ""}
       <div class="wc-src"><a href="https://www.wikidata.org/wiki/${won.qid}" target="_blank" rel="noopener">${won.qid}</a>${won.osm ? ` · <a href="https://www.openstreetmap.org/${won.osm[0] === "r" ? "relation" : "way"}/${won.osm.slice(1)}" target="_blank" rel="noopener">OSM ${won.osm}</a>` : ""}</div>
     </div>`;
@@ -160,12 +163,12 @@ export function openWonders(drawer: Drawer, w: World, layer: WonderLayer, flyTo:
   const section = (kind: "natural" | "cultural", title: string) => {
     const items = layer.all().filter((x) => x.kind === kind);
     return `<h3>${title} <small>${items.length}</small></h3>` + items.map((x) =>
-      `<button class="wonder-row" data-qid="${x.qid}"><span class="wr-rank">${x.rank}</span><span class="wr-name">${esc(x.nameEn)}<small>${esc(x.nameSq ?? "")}</small></span><span class="wr-score">${x.score.total}</span></button>`).join("");
+      `<button class="wonder-row" data-qid="${x.qid}"><span class="wr-rank">${x.rank}</span><span class="wr-name">${esc(LANG === "sq" ? x.nameSq ?? x.nameEn : x.nameEn)}<small>${esc(LANG === "sq" ? x.nameEn : x.nameSq ?? "")}</small></span><span class="wr-score">${nf(x.score.total, 2)}</span></button>`).join("");
   };
-  const body = drawer.open("wonders", "Wonders",
-    `<p class="lead">Ranked by one rule: <b>tier + size + fame</b>. ${esc(layer.rule.split("\n")[0])}</p>
-     <details class="rule"><summary>Full rule</summary><pre>${esc(layer.rule)}</pre></details>
-     ${section("natural", "Natural wonders")}${section("cultural", "World wonders (cultural)")}
+  const body = drawer.open("wonders", t("Wonders"),
+    `<p class="lead">${t("Ranked by one rule:")} <b>${t("tier + size + fame")}</b>. ${LANG === "sq" ? "" : esc(layer.rule.split("\n")[0])}</p>
+     <details class="rule"><summary>${t("Full rule")}</summary><pre>${esc(LANG === "sq" ? layer.ruleSq : layer.rule)}</pre></details>
+     ${section("natural", t("Natural wonders"))}${section("cultural", t("World wonders (cultural)"))}
      <div id="wonder-detail"></div>`);
   body.querySelectorAll<HTMLButtonElement>(".wonder-row").forEach((b) => b.addEventListener("click", () => {
     const won = layer.all().find((x) => x.qid === b.dataset.qid)!;
