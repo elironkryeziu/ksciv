@@ -24,7 +24,7 @@ export function setLang(l: Lang): void {
 
 const SQ: Record<string, string> = {
   // shell
-  "Kosovo on a 1.5 km hex grid, built from public data": "Kosova në një rrjet gjashtëkëndëshash 1,5 km, e ndërtuar nga të dhëna publike",
+  "Kosova on a 1.5 km hex grid, built from public data": "Kosova në një rrjet gjashtëkëndëshash 1,5 km, e ndërtuar nga të dhëna publike",
   "Loading map…": "Po ngarkohet harta…",
   "Wonders": "Mrekullitë", "Advisors": "Këshilltarët", "Explorer": "Eksploruesi", "Sources": "Burimet",
   "Close (Esc)": "Mbyll (Esc)", "Lenses": "Lentet", "municipal": "komunale",

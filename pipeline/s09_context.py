@@ -3,7 +3,7 @@
   climate     CHELSA V2.1 1981-2010 bio1 (mean annual air temperature, degC) and bio12 (annual
               precipitation, mm), read as windows from the CHELSA cloud-optimised GeoTIFFs; hex mean.
   flood       JRC CEMS-GloFAS v2.1.2 river flood depth, 100-year return period (~90 m; nodata = not flooded,
-              the tile covers all of Kosovo). Per hex: share of
+              the tile covers all of Kosova). Per hex: share of
               land (WorldCover class != water) with depth > 0, and mean depth there. Permanent water is
               excluded, because reservoirs carry spurious "depths" in this product.
   seismic     GEM Global Seismic Hazard Map v2023.1: PGA (g) with 10% chance of exceedance in 50 years
@@ -12,7 +12,7 @@
               Index = 3 x motorway + 2 x trunk + 1 x primary + 2 x rail (km); weights documented, not data.
   protected   share of the hex inside OSM protected areas (boundary=national_park|protected_area,
               leisure=nature_reserve), and the name of the largest one.
-  heritage    Wikidata items with a heritage designation (P1435) and coordinates inside Kosovo's border
+  heritage    Wikidata items with a heritage designation (P1435) and coordinates inside Kosova's border
               (bounding-box query, then clipped to the border so the result does not depend on which
               country an item is attributed to). Designations are reported verbatim from Wikidata.
 """
@@ -26,7 +26,7 @@ import shapely
 from rasterio.features import rasterize
 from rasterio.warp import Resampling
 from rasterio.windows import from_bounds
-from common import RAW, WORK, CRS, log
+from common import RAW, WORK, CRS, log, kosova
 from s03_terrain import target_grid, warp_into
 
 CHELSA = "https://os.zhdk.cloud.switch.ch/chelsav2/GLOBAL/climatologies/1981-2010/bio/CHELSA_{v}_1981-2010_V.2.1.tif"
@@ -77,9 +77,9 @@ def wikidata_heritage():
     for b in json.loads(dest.read_text())["results"]["bindings"]:
         lon, lat = map(float, b["coord"]["value"].replace("Point(", "").rstrip(")").split())
         rows.append({"qid": b["item"]["value"].rsplit("/", 1)[1],
-                     "name_en": b.get("label_en", {}).get("value"), "name_sq": b.get("label_sq", {}).get("value"),
+                     "name_en": kosova(b.get("label_en", {}).get("value")), "name_sq": b.get("label_sq", {}).get("value"),
                      "name_sr": b.get("label_sr", {}).get("value"),
-                     "designation_qid": b["h"]["value"].rsplit("/", 1)[1], "designation": b.get("hLabel", {}).get("value"),
+                     "designation_qid": b["h"]["value"].rsplit("/", 1)[1], "designation": kosova(b.get("hLabel", {}).get("value")),
                      "sitelinks": int(b["links"]["value"]), "lon": lon, "lat": lat})
     df = pd.DataFrame(rows)
     agg = df.groupby("qid").agg(name_en=("name_en", "first"), name_sq=("name_sq", "first"), name_sr=("name_sr", "first"),
@@ -202,7 +202,7 @@ def main():
                    f"{np.nanmin(out.pga_g):.2f}..{np.nanmax(out.pga_g):.2f} g, flood hexes {(out.flood_share > 0).sum()}")
     log("context", "transport km: " + ", ".join(f"{k} {out[k + '_km'].sum():.0f}" for k in ("motorway", "trunk", "primary", "rail")))
     log("context", f"UNESCO-designated items: {her[her.unesco].name_en.tolist()}")
-    log("context", f"heritage items in Kosovo: {len(her)} (UNESCO-designated: {int(her.unesco.sum())}), "
+    log("context", f"heritage items in Kosova: {len(her)} (UNESCO-designated: {int(her.unesco.sum())}), "
                    f"protected areas {len(prot)}, hexes touching a protected area {(out.protected_share > 0).sum()}")
 
 

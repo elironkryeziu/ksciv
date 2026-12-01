@@ -36,7 +36,7 @@ def main():
              "ASK Census 2024 (with estimation), placed by settlement + OSM buildings", 1)
     hex_lens("gold", "Gold: estimated GDP", "Economy", econ.gold / area_km2, "k€/km²", "log", "gold",
              "ESTIMATE: ASK GDP 2024 split by census employment and proxies (see SOURCES.md)", 1,
-             "Kosovo publishes no GDP by municipality; this is a documented model whose total equals 2024 GDP.")
+             "Kosova publishes no GDP by municipality; this is a documented model whose total equals 2024 GDP.")
     hex_lens("nightlights", "Night lights", "Economy", econ.ntl, "DN (0–63)", "linear", "night",
              "Harmonized DMSP/VIIRS 2024 (Li et al., CC BY 4.0)", 1)
     muni_lens("education", "Tertiary education", "People",
@@ -55,7 +55,7 @@ def main():
              "index (km-weighted)", "sqrt", "blue", "OpenStreetMap: 3×motorway + 2×trunk + 1×primary + 2×rail km", 2)
     hex_lens("protected", "Protected areas", "Nature", np.where(ctx.protected_share > 0, ctx.protected_share, np.nan),
              "share of hex", "linear", "green", "OpenStreetMap protected areas (national parks, reserves, monuments)", 3,
-             "WDPA has no downloadable Kosovo extract; OSM areas match the founding laws of both national parks within 0.1%.")
+             "WDPA has no downloadable Kosova extract; OSM areas match the founding laws of both national parks within 0.1%.")
     hex_lens("heritage", "Listed heritage", "Culture", np.where(ctx.heritage_n > 0, ctx.heritage_n, np.nan), "sites",
              "sqrt", "purple", "Wikidata (CC0): items with a heritage designation (P1435)", 0,
              "Designations are shown as recorded in Wikidata.")

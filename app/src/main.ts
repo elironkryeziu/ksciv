@@ -301,7 +301,7 @@ async function main(): Promise<void> {
     const m = world.roads.motorways[k];
     tip.innerHTML = `<div class="tip-title">${esc(m.ref)} · ${tr("Motorway", "Autostrada")}</div>
       <div class="tip-sub">${esc(m.name)}</div>
-      <table><tr><td>${tr("Length in Kosovo (approx.)", "Gjatësia në Kosovë (përafërsisht)")}</td><td>≈ ${m.km} km</td></tr></table>
+      <table><tr><td>${tr("Length in Kosova (approx.)", "Gjatësia në Kosovë (përafërsisht)")}</td><td>≈ ${m.km} km</td></tr></table>
       <div class="tip-src">© OpenStreetMap (highway=motorway, ref=${esc(m.ref)})</div>`;
     tip.hidden = false;
     const r = tip.getBoundingClientRect();

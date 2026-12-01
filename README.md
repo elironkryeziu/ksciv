@@ -1,8 +1,8 @@
-# Kosovo Civ
+# Kosova Civ
 
 [Shqip](README.sq.md)
 
-A Civilization-style hex map of Kosovo built from real public data. It's a static site with no backend: every number
+A Civilization-style hex map of Kosova built from real public data. It's a static site with no backend: every number
 is computed ahead of time by the Python pipeline into `public/data/`.
 
 Features: terrain on a 1.5 km hex grid (5,585 tiles), 38 cities with districts and an estimated gold yield, 17 data

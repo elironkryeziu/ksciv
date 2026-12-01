@@ -1,4 +1,4 @@
-# Kosovo Civ — Phase 0 plan
+# Kosova Civ — Phase 0 plan
 
 Status: **approved 2026-12-01**. All facts below come
 from files that were downloaded and opened (scripts in `pipeline/ask_tree.py`,
@@ -21,18 +21,18 @@ from files that were downloaded and opened (scripts in `pipeline/ask_tree.py`,
 | 10 | ASK business register | `enterprises03`, `tab05r` | same | json-stat2 | 2019Q1–2023Q4 | 38 municipalities | **New registrations per quarter only**. The stock of businesses is published by region, not by municipality |
 | 11 | Copernicus DEM GLO-30 | copernicus-dem-30m.s3.amazonaws.com (6 tiles N41–43 E020–021) | Copernicus DEM licence (free, attribution) | COG GeoTIFF | 2011–2015 acquisition | 30 m | Downloaded |
 | 12 | ESA WorldCover 2021 v200 | esa-worldcover.s3 (4 tiles) | CC BY 4.0 | COG GeoTIFF | 2021 | 10 m | Downloaded |
-| 13 | OpenStreetMap (Geofabrik Kosovo) | download.geofabrik.de/europe/kosovo-latest.osm.pbf | ODbL | PBF, 31 MB | Dec 2026 | Kosovo + border buffer | 320k buildings, 1,537 villages, 23 power plants, 50 wind generators, 311 mines/quarries (Trepça tagged lead;zinc), 468 rail ways, 378 motorway segments, 2 aerodromes (PRN, Gjakova), 131 hospital features, 60 university/college features, 76 protected areas, 43 heritage-tagged sites. Settlements carry `name:sr` |
+| 13 | OpenStreetMap (Geofabrik Kosova) | download.geofabrik.de/europe/kosovo-latest.osm.pbf | ODbL | PBF, 31 MB | Dec 2026 | Kosova + border buffer | 320k buildings, 1,537 villages, 23 power plants, 50 wind generators, 311 mines/quarries (Trepça tagged lead;zinc), 468 rail ways, 378 motorway segments, 2 aerodromes (PRN, Gjakova), 131 hospital features, 60 university/college features, 76 protected areas, 43 heritage-tagged sites. Settlements carry `name:sr` |
 | 14 | ERO Annual Report 2025, Table 6.5 (generating capacities) | ero-ks.org (PDF p. 92) | Public document | PDF table (image); will be transcribed into a CSV with a page reference | 2025 | Plant level | ~50 units, 1,593.07 MW installed / 1,261.12 MW net. Kosova A 610 MW (A1/A2 not operating), Kosova B 678, Ujmani 35, Kitka 32.4, SOWI/Bajgora 103.41, plus small hydro and solar. Locations come from OSM |
 | 15 | Harmonised DMSP/VIIRS night lights | figshare 9828827 (`Harmonized_DN_NTL_2024_simVIIRS.tif`) | CC BY 4.0 | GeoTIFF ~1 km | 2024 | Global | Open download. DN 0–63, so city centres saturate |
 | – | EOG VNL v2 / NASA Black Marble | eogdata.mines.edu / LAADS | – | – | – | – | **Login required** (see Q3) |
-| 16 | CHELSA V2.1 climatologies (bio1 temperature, bio12 precipitation) | os.zhdk.cloud.switch.ch/chelsav2 (COG, read remotely) | opendata.swiss open terms | COG | 1981–2010 | ~1 km | Mean annual temperature in the Kosovo window is −1.2 to 14.5 °C; precipitation 440–2,844 mm |
+| 16 | CHELSA V2.1 climatologies (bio1 temperature, bio12 precipitation) | os.zhdk.cloud.switch.ch/chelsav2 (COG, read remotely) | opendata.swiss open terms | COG | 1981–2010 | ~1 km | Mean annual temperature in the Kosova window is −1.2 to 14.5 °C; precipitation 440–2,844 mm |
 | 17 | GEM Global Seismic Hazard Map v2023.1 (PGA, 475-yr) | zenodo 8409647 | **CC BY-NC-SA 4.0** (non-commercial) | zipped raster | 2023 | Global | Coarse. Exists |
-| 18 | JRC/CEMS GloFAS river flood hazard v2.1.2 (RP100 depth) | jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/CEMS-GLOFAS/flood_hazard/ | JRC open data (to confirm) | GeoTIFF tiles ~90 m | 2026 release | Global | README confirmed; exact tile name for Kosovo still to be located |
-| 19 | Wikidata: heritage designations with coordinates in Kosovo | query.wikidata.org | CC0 | SPARQL JSON | live | Point | 473 items. Includes UNESCO 724 components. Also gives sitelink counts for the wonder ranking |
-| – | WDPA / Protected Planet | protectedplanet.net | non-commercial, no redistribution | – | – | – | **No Kosovo download found**. OSM protected areas used instead: Sharr 53,238 ha (law: 53,272), Bjeshkët e Nemuna 63,040 ha (law: 63,028) |
+| 18 | JRC/CEMS GloFAS river flood hazard v2.1.2 (RP100 depth) | jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/CEMS-GLOFAS/flood_hazard/ | JRC open data (to confirm) | GeoTIFF tiles ~90 m | 2026 release | Global | README confirmed; exact tile name for Kosova still to be located |
+| 19 | Wikidata: heritage designations with coordinates in Kosova | query.wikidata.org | CC0 | SPARQL JSON | live | Point | 473 items. Includes UNESCO 724 components. Also gives sitelink counts for the wonder ranking |
+| – | WDPA / Protected Planet | protectedplanet.net | non-commercial, no redistribution | – | – | – | **No Kosova download found**. OSM protected areas used instead: Sharr 53,238 ha (law: 53,272), Bjeshkët e Nemuna 63,040 ha (law: 63,028) |
 | – | Municipal budgets | Ministry of Finance (Law on Budget annex) | – | PDF | – | – | **Not verified yet**: optional, see below |
 | – | Official heritage list (Ministry of Culture) | – | – | – | – | – | **Not verified**: Wikidata + OSM used |
-| – | Official university list (Kosovo Accreditation Agency) | – | – | – | – | – | **Not verified**: OSM features are messy (language schools, faculties counted separately) and would need a curated list |
+| – | Official university list (Kosova Accreditation Agency) | – | – | – | – | – | **Not verified**: OSM features are messy (language schools, faculties counted separately) and would need a curated list |
 
 ## 2. Hex grid
 
