@@ -9,6 +9,7 @@ import { Drawer, topbarButton } from "./ui";
 import { openWonders, WonderLayer } from "./wonders";
 import { openCityView, type CityViewData } from "./cityview";
 import { openAdvisors, type Advisor } from "./advisors";
+import { buildColumns, openExplorer } from "./explorer";
 
 const BASE_LABEL = ["Grassland", "Plains (cropland)", "Marsh", "Rocky", "Lake"];
 const RELIEF_LABEL = ["", "Hills", "Mountains"];
@@ -32,7 +33,7 @@ async function main(): Promise<void> {
   const hexR = new HexRenderer(glCanvas, world);
   const overlay = new Overlay(ovCanvas, world);
   const lenses = await (await fetch(`${import.meta.env.BASE_URL}data/lenses.json`)).json() as Lens[];
-  const { state: lensState, select: selectLens } = mountLensUI(world, lenses, (colors, st) => {
+  const { state: lensState, select: selectLens, custom: customLens } = mountLensUI(world, lenses, (colors, st) => {
     hexR.setLens(colors);
     overlay.muniLens = st.lens?.level === "muni";
     dirty = true;
@@ -248,11 +249,19 @@ async function main(): Promise<void> {
       fps: +(1000 / g[Math.floor(g.length / 2)]).toFixed(1),
     };
   };
+  const columns = buildColumns(world, cityData, lenses);
+  const showExplorer = () => drawer.current === "explorer" ? drawer.close() : openExplorer(drawer, world, columns, {
+    highlight: (m) => { overlay.highlightMuni = m; dirty = true; },
+    open: (m) => showCity(m),
+    paint: (l) => customLens(l!),
+  });
+  topbarButton("explorer", "Explorer", "E", showExplorer);
   (window as unknown as Record<string, unknown>).__cam = cam;
   (window as unknown as Record<string, unknown>).__open = (id: string, arg?: number) => {
     if (id === "wonders") showWonders();
     if (id === "city") showCity(arg ?? 0);
     if (id === "advisors") showAdvisors();
+    if (id === "explorer") showExplorer();
   };
   (window as unknown as Record<string, unknown>).__redraw = () => { dirty = true; };
 }

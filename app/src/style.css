@@ -97,6 +97,7 @@ canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block;
 
 /* drawer */
 .drawer {
+  background: rgba(16, 21, 27, 0.985) !important;
   position: fixed; top: 52px; right: 10px; bottom: 10px; width: 420px; display: flex; flex-direction: column;
   background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.55);
 }
@@ -187,3 +188,27 @@ ul.notes li { color: var(--muted); font-size: 12px; }
 .insight:hover:not(:disabled) { background: rgba(233,196,92,.09); }
 .insight:disabled { cursor: default; border-left-color: #6b5a2c; }
 .insight .src { margin-top: 3px; }
+
+/* explorer */
+.drawer.wide { width: 620px; }
+.ex-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.ex-controls label { color: var(--muted); display: flex; gap: 4px; align-items: center; }
+.ex-controls select { max-width: 200px; background: #1d2630; color: var(--text); border: 1px solid #555; border-radius: 3px; padding: 2px; font: inherit; font-size: 12px; }
+.ex-paint { font: inherit; font-size: 12px; color: var(--text); background: #2b3947; border: 1px solid #5a4a28; border-radius: 4px; padding: 3px 8px; cursor: pointer; margin-left: auto; }
+.ex-paint:hover { border-color: var(--gold); }
+svg.scatter { width: 100%; height: auto; background: #0e1318; border-radius: 4px; }
+svg.scatter .grid { stroke: rgba(255,255,255,.07); }
+svg.scatter .tick { fill: #8f8670; font-size: 9.5px; }
+svg.scatter .axis { fill: #cfc6ad; font-size: 11px; }
+svg.scatter .pt { fill: #e9c45c; stroke: #3a2e14; stroke-width: 1; cursor: pointer; }
+svg.scatter .pt.low { fill: transparent; stroke: #e9c45c; stroke-width: 1.5; }
+svg.scatter .pt.hov { fill: #fff3cf; stroke: #fff; }
+svg.scatter .lbl { fill: #fff3cf; font-size: 11px; paint-order: stroke; stroke: #111; stroke-width: 3px; }
+.ex-meta { margin: 4px 0 8px; font-size: 12px; }
+table.ex { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.ex th { text-align: left; color: var(--gold); font-weight: normal; border-bottom: 1px solid #4a3f28; padding: 4px; cursor: pointer; position: sticky; top: -10px; background: #141a20; }
+table.ex td { padding: 3px 4px; border-bottom: 1px solid rgba(255,255,255,.04); font-variant-numeric: tabular-nums; }
+table.ex td:nth-child(n+3), table.ex th:nth-child(n+3) { text-align: right; }
+table.ex td:first-child { color: var(--muted); width: 22px; }
+table.ex tbody tr { cursor: pointer; }
+table.ex tbody tr:hover, table.ex tbody tr.hov { background: rgba(233,196,92,.12); }

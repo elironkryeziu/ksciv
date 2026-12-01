@@ -23,6 +23,8 @@ export class Overlay {
   private hexPath: Path2D;
   readonly cities: CityLayer;
   muniLens = false;
+  highlightMuni = -1;
+  private muniPaths: Path2D[];
   wonders: WonderLayer | null = null;
 
   private canvas: HTMLCanvasElement;
@@ -35,6 +37,7 @@ export class Overlay {
     this.cities = new CityLayer(world);
     this.rivers = pathFrom(world.rivers.flatMap((r) => r.lines));
     this.munis = pathFrom(world.borders.munis.flat());
+    this.muniPaths = world.borders.munis.map((rings) => pathFrom(rings));
     this.country = pathFrom(world.borders.country);
     this.hexPath = new Path2D();
     for (let k = 0; k <= 6; k++) {
@@ -79,6 +82,13 @@ export class Overlay {
     ctx.lineWidth = 2.2 * dpr * px;
     ctx.stroke(this.country);
 
+    if (this.highlightMuni >= 0) {
+      ctx.fillStyle = "rgba(255,236,170,0.16)";
+      ctx.fill(this.muniPaths[this.highlightMuni], "evenodd");
+      ctx.strokeStyle = "#fff0b0";
+      ctx.lineWidth = 3 * dpr * px;
+      ctx.stroke(this.muniPaths[this.highlightMuni]);
+    }
     this.cities.drawTiles(ctx, cam, dpr);
     this.wonders?.drawArea(ctx, cam, dpr);
 
