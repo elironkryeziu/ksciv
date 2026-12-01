@@ -16,6 +16,8 @@ FILES = {
     # OpenStreetMap extract (ODbL)
     "osm/kosovo-latest.osm.pbf": "https://download.geofabrik.de/europe/kosovo-latest.osm.pbf",
 }
+# Harmonised DMSP/VIIRS night lights 2024 (Li et al., figshare 9828827 v10, CC BY 4.0)
+FILES["nightlights/Harmonized_DN_NTL_2024_simVIIRS.tif"] = "https://ndownloader.figshare.com/files/57065306"
 # Copernicus DEM GLO-30 (1 deg tiles)
 for lat in (41, 42, 43):
     for lon in ("020", "021"):

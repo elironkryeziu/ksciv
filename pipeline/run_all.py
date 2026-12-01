@@ -6,7 +6,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-STEPS = ["s01_download", "s02_grid", "s03_terrain"]
+STEPS = ["s01_download", "s02_grid", "s03_terrain", "s04_osm", "s05_ask", "s06_population", "s07_economy", "s08_publish"]
 
 for name in STEPS:
     print(f"=== {name}", flush=True)

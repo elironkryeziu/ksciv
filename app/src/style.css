@@ -41,3 +41,6 @@ canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block;
 .tip td { padding: 1px 0; }
 .tip td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 .tip-src { margin-top: 6px; font-size: 10.5px; color: #8f8670; }
+.tip-sr { color: #9fb0c6; font-size: 12px; font-weight: normal; margin-left: 4px; }
+.tip .est { font-size: 10px; color: #c9a85a; border: 1px solid #6b5a2c; border-radius: 3px; padding: 0 3px; margin-left: 3px; }
+.tip .warn { color: #f0b04a; font-weight: bold; cursor: help; }

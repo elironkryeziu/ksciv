@@ -1,0 +1,49 @@
+unit,source,installed_mw,net_mw,entry_year,in_ero_total,locate_by,locate_ref,note
+TPP Kosova A1,coal,65,0,1962,0,osm,w317500085,"not operating (ERO: 'Nuk operon'); excluded from ERO total"
+TPP Kosova A2,coal,125,0,1964,0,osm,w317500085,"not operating (ERO: 'Nuk operon'); excluded from ERO total"
+TPP Kosova A3,coal,200,144,1970,1,osm,w317500085,
+TPP Kosova A4,coal,200,144,1974,1,osm,w317500085,
+TPP Kosova A5,coal,210,144,1975,1,osm,w317500085,
+TPP Kosova B1,coal,339,264,1983,1,osm,w317499965,
+TPP Kosova B2,coal,339,264,1984,1,osm,w317499965,
+HPP Ujmani,hydro,35.00,32.00,1981,1,osm,w224463325,"OSM: unnamed power=plant plant:source=hydro at the Gazivoda/Ujman dam (w186896649)"
+HPP Lumbardhi I,hydro,8.08,8.00,2006,1,osm,w975932475,OSM 'Hidrocentrali Lumbardhi'
+HPP Dikanci,hydro,4.02,3.34,2013,1,osm,w909682824,OSM 'Stacioni Hidrocentral Dikancë'
+HPP Radavci,hydro,1.00,0.90,2010,1,settlement,Radavc,
+HPP Burimi,hydro,0.95,0.85,2011,1,,,
+Lumbardhi II,hydro,6.20,6.20,2020,1,osm,w975932475,"OSM has one 'Hidrocentrali Lumbardhi' feature; Lumbardhi II placed at it"
+EGU Belaja,hydro,8.06,8.06,2016,1,,,
+EGU Deçani,hydro,9.81,9.81,2016,1,municipality,Deçan,name refers to Deçan; municipality-level location
+HPP Hydroline-Albaniku III,hydro,4.27,4.27,2016,1,,,
+HPP Brod II,hydro,4.80,4.80,2015,1,settlement,Brod,
+HPP Restelica 1&2,hydro,2.28,2.28,2016,1,settlement,Restelicë,
+HPP Brodi III,hydro,4.70,4.70,2016,1,settlement,Brod,
+HPP Brezovica,hydro,2.10,2.10,2017,1,settlement,Brezovicë,
+HPP Orqusha,hydro,4.00,4.00,2021,1,settlement,Orqushë,
+HPP Lepenci 3,hydro,10.00,10.00,2019,1,,,
+HPP Dilli com,hydro,0.31,0.31,2020,1,,,
+HPP Hidroline-Albaniku II,hydro,3.55,3.55,2020,1,,,
+HPP ECO Energji,hydro,1.00,1.00,2020,1,,,
+HPP Hidroline-Albaniku IV,hydro,1.12,1.12,2021,1,,,
+HPP Restelica 3,hydro,2.35,2.35,2021,1,settlement,Restelicë,
+HPP Brod I,hydro,2.48,2.48,2021,1,settlement,Brod,
+HPP Sharri,hydro,6.45,6.45,2021,1,,,
+HPP Vica,hydro,4.60,4.60,2021,1,,,
+HPP Shterpca,hydro,5.30,5.30,2021,1,municipality,Shtërpcë,name refers to Shtërpcë; municipality-level location
+Wind Power,wind,1.35,1.35,2010,1,,,
+Air Energy-Kitka,wind,32.40,32.40,2018,1,osm,r10753835,OSM wind farm 'Parku Eolik Kika'
+SOWI Kosovo,wind,103.41,103.41,2021,1,osm,r16413656,OSM 'Parku i Erës Bajgora' has operator=SOWI Energy
+PV LedLight Technology,solar,0.10,0.10,2015,1,osm,w638015942,
+PV ONIX SPA,solar,0.50,0.50,2016,1,osm,w887300644,
+PV Birra Peja,solar,3.00,3.00,2018,1,municipality,Pejë,name refers to Peja; municipality-level location
+PV Frigo Food Kosova,solar,3.00,3.00,2018,1,,,
+PV Eling,solar,0.40,0.40,2019,1,osm,w1039461402,OSM 'Eling' (0.48 MW)
+PV SGE,solar,3.00,3.00,2019,1,osm,w1039461238,OSM 'Solar Green Energy' 3 MW
+PV Proenergy,solar,3.00,3.00,2023,1,,,
+PV Eling (2024),solar,1.00,1.00,2024,1,,,
+PV Energy Development-Kosova LLC,solar,6.00,6.00,2025,1,,,
+PV Elektroheta LLC,solar,3.00,3.00,2025,1,,,
+Eko Park Group LLC,solar,6.00,6.00,2025,1,,,
+Vita Energy LLC,solar,3.00,3.00,2025,1,,,
+VBS LLC,solar,3.00,3.00,2025,1,,,
+LURN LLC,solar,0.48,0.48,2025,1,,,

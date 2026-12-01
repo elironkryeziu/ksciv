@@ -1,0 +1,3 @@
+municipality,ask_settlement,osm_name,note
+Drenas,Gllogoc,Drenas,"The town ASK lists as Gllogoc is tagged name=Drenas in OSM (municipality renamed Drenas)"
+Skenderaj,Runik,,"No OSM place node for Runik; fuzzy match would wrongly pick the different village Rudnik"

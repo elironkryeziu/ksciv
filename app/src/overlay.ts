@@ -3,6 +3,7 @@
 // costs a few stroke() calls instead of rebuilding geometry.
 import type { Camera } from "./camera";
 import type { World } from "./data";
+import { CityLayer } from "./cities";
 
 function pathFrom(lines: number[][]): Path2D {
   const p = new Path2D();
@@ -19,6 +20,7 @@ export class Overlay {
   private munis: Path2D;
   private country: Path2D;
   private hexPath: Path2D;
+  readonly cities: CityLayer;
 
   private canvas: HTMLCanvasElement;
   private world: World;
@@ -27,6 +29,7 @@ export class Overlay {
     this.canvas = canvas;
     this.world = world;
     this.ctx = canvas.getContext("2d")!;
+    this.cities = new CityLayer(world);
     this.rivers = pathFrom(world.rivers.flatMap((r) => r.lines));
     this.munis = pathFrom(world.borders.munis.flat());
     this.country = pathFrom(world.borders.country);
@@ -67,6 +70,8 @@ export class Overlay {
     ctx.lineWidth = 2.2 * dpr * px;
     ctx.stroke(this.country);
 
+    this.cities.drawTiles(ctx, cam, dpr);
+
     if (hover >= 0) {
       ctx.save();
       ctx.translate(this.world.cx[hover], this.world.cy[hover]);
@@ -75,5 +80,6 @@ export class Overlay {
       ctx.stroke(this.hexPath);
       ctx.restore();
     }
+    this.cities.drawIcons(ctx, cam, dpr);
   }
 }

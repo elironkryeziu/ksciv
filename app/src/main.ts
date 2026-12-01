@@ -1,6 +1,6 @@
 import "./style.css";
 import { Camera } from "./camera";
-import { hexAt, loadWorld, type World } from "./data";
+import { fmtEur, fmtPop, hexAt, loadWorld, type World } from "./data";
 import { HexRenderer } from "./hexgl";
 import { Overlay } from "./overlay";
 
@@ -88,7 +88,11 @@ async function main(): Promise<void> {
     }
     const [wx, wy] = cam.toWorld(e.clientX, e.clientY);
     const h = hexAt(world, wx, wy);
-    if (h !== hover) { hover = h; dirty = true; }
+    if (h !== hover) {
+      hover = h;
+      overlay.cities.hoverMuni = h >= 0 ? world.hex.muni[h] : -1;
+      dirty = true;
+    }
     showTip(h, e.clientX, e.clientY);
   });
   const endPointer = (e: PointerEvent) => {
@@ -98,7 +102,9 @@ async function main(): Promise<void> {
   };
   ovCanvas.addEventListener("pointerup", endPointer);
   ovCanvas.addEventListener("pointercancel", endPointer);
-  ovCanvas.addEventListener("pointerleave", () => { hover = -1; tip.hidden = true; dirty = true; });
+  ovCanvas.addEventListener("pointerleave", () => {
+    hover = -1; overlay.cities.hoverMuni = -1; tip.hidden = true; dirty = true;
+  });
   ovCanvas.addEventListener("wheel", (e) => {
     e.preventDefault();
     cam.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015));
@@ -111,17 +117,24 @@ async function main(): Promise<void> {
     const relief = RELIEF_LABEL[h.relief[i]];
     const terrain = relief ? `${BASE_LABEL[h.base[i]]} ${relief.toLowerCase()}` : BASE_LABEL[h.base[i]];
     const pct = (v: number) => `${Math.round(v * 100)}%`;
+    const st = world.stats;
+    const m = world.munis[h.muni[i]];
+    const sec = st.goldTop[i] >= 0 ? world.sections.names[st.enums.sections[st.goldTop[i]]] : "";
+    const resid = st.popResidualShare[i];
     tip.innerHTML = `
-      <div class="tip-title">${world.borders.muniNames[h.muni[i]]}</div>
+      <div class="tip-title">${m.nameSq} <span class="tip-sr">${m.nameSrLatn}</span></div>
       <div class="tip-sub">${terrain}${h.forest[i] ? " · forest" : ""}${h.river[i] ? " · river" : ""}</div>
       <table>
+        <tr><td>Population</td><td>${fmtPop(st.pop[i])}${resid > 0.5 ? ' <span class="warn" title="Most of this hex\'s population comes from the municipal remainder (unlocated settlements or ASK estimate), spread by building count">≈</span>' : ""}</td></tr>
+        <tr><td>Gold <span class="est">estimate</span></td><td>${fmtEur(st.gold[i])}${m.goldConfidence === "low" ? ' <span class="warn" title="Low confidence: census counts here are enumerated-only">!</span>' : ""}</td></tr>
+        ${sec ? `<tr><td>Main gold source</td><td>${sec}</td></tr>` : ""}
+        ${st.mwNet[i] > 0 ? `<tr><td>Power (net)</td><td>${st.mwNet[i]} MW</td></tr>` : ""}
+        ${st.mineHa[i] > 0 ? `<tr><td>Mine / quarry</td><td>${Math.round(st.mineHa[i])} ha</td></tr>` : ""}
+        <tr><td>Buildings (OSM)</td><td>${st.buildings[i].toLocaleString()}</td></tr>
         <tr><td>Elevation</td><td>${h.elev[i].toLocaleString()} m</td></tr>
-        <tr><td>Mean slope</td><td>${h.slope[i]}°</td></tr>
-        <tr><td>Tree cover</td><td>${pct(h.lcTree[i])}</td></tr>
-        <tr><td>Cropland</td><td>${pct(h.lcCrop[i])}</td></tr>
-        <tr><td>Built-up</td><td>${pct(h.lcBuilt[i])}</td></tr>
+        <tr><td>Tree / crop / built</td><td>${pct(h.lcTree[i])} / ${pct(h.lcCrop[i])} / ${pct(h.lcBuilt[i])}</td></tr>
       </table>
-      <div class="tip-src">Copernicus DEM GLO-30 · ESA WorldCover 2021 · © OpenStreetMap</div>`;
+      <div class="tip-src">ASK Census 2024 · ASK GDP 2024 (gold = modelled estimate) · ERO 2025 · Copernicus DEM · ESA WorldCover 2021 · © OpenStreetMap</div>`;
     tip.hidden = false;
     const r = tip.getBoundingClientRect();
     tip.style.left = `${Math.min(sx + 16, window.innerWidth - r.width - 8)}px`;
