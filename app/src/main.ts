@@ -13,7 +13,9 @@ import { openWonders, WonderLayer } from "./wonders";
 import { openCityView, type CityViewData } from "./cityview";
 import { openAdvisors, type Advisor } from "./advisors";
 import { buildColumns, openExplorer } from "./explorer";
-import { openHelp, type SourcesFile } from "./help";
+import { type SourcesFile } from "./help";
+import { Almanac } from "./almanac";
+import { mountNationBar } from "./nationbar";
 import { openMuniView } from "./munview";
 
 const BASE_LABEL = ["Grassland", "Plains (cropland)", "Marsh", "Rocky", "Lake"].map((s) => t(s));
@@ -390,8 +392,17 @@ async function main(): Promise<void> {
   });
   topbarButton("explorer", t("Explorer"), "E", showExplorer);
   const sources = await (await fetch(`${import.meta.env.BASE_URL}data/sources.json`)).json() as SourcesFile;
-  const showHelp = () => drawer.current === "help" ? drawer.close() : openHelp(drawer, sources);
-  topbarButton("help", t("Sources"), "?", showHelp);
+  const almanac = new Almanac(world, cityData, lenses, sources, {
+    openCity: (m) => showCity(m),
+    showLens: (id) => selectLens(id),
+    flyTo: (hex) => { flyTo(hex, 0.05); showMuni(world.hex.muni[hex], hex); },
+  });
+  const showHelp = (section?: string) => almanac.isOpen && !section ? almanac.close() : almanac.show(section);
+  topbarButton("help", tr("Almanac", "Almanaku"), "?", () => showHelp());
+  mountNationBar(world, cityData, {
+    openCity: (m) => showCity(m),
+    openPlace: (m, hex) => { flyTo(hex, 0.06); showMuni(m, hex); },
+  });
   mountLangSwitch();
   (window as unknown as Record<string, unknown>).__cam = cam;
   (window as unknown as Record<string, unknown>).__world = world;
@@ -400,7 +411,8 @@ async function main(): Promise<void> {
     if (id === "city") showCity(arg ?? 0);
     if (id === "advisors") showAdvisors();
     if (id === "explorer") showExplorer();
-    if (id === "help") showHelp();
+    if (id === "help") showHelp("sources");
+    if (id === "almanac") showHelp(arg === undefined ? "about" : ["about", "yields", "munis", "terrain", "lenses", "resources", "sources"][arg]);
   };
   (window as unknown as Record<string, unknown>).__redraw = () => { dirty = true; };
 }
@@ -422,7 +434,6 @@ function mountLangSwitch(): void {
 }
 
 // static text in index.html
-document.querySelector(".topbar .sub")!.textContent = t("Kosovo on a 1.5 km hex grid, built from public data");
 document.querySelector("#status")!.textContent = t("Loading map…");
 
 main();
