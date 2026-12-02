@@ -11,18 +11,20 @@ layout(location=2) in vec4 aTerrain;    // base, relief, forest, built fraction
 layout(location=3) in vec2 aExtra;      // elevation (m), random seed
 layout(location=4) in vec4 aLens;       // lens colour rgb + flag (0 none, 1 value, 2 missing, 3 low coverage)
 layout(location=5) in vec2 aCover;      // tree-cover and cropland fractions (ESA WorldCover)
+layout(location=6) in float aMuni;      // municipality index (strategic view tint)
 uniform vec2 uCam; uniform float uZoom; uniform vec2 uView; uniform float uSize;
-out vec2 vLocal; flat out vec4 vTerrain; flat out vec2 vExtra; out vec2 vWorld; flat out vec4 vLens; flat out vec2 vCover;
+out vec2 vLocal; flat out vec4 vTerrain; flat out vec2 vExtra; out vec2 vWorld; flat out vec4 vLens; flat out vec2 vCover; flat out float vMuni;
 void main() {
   vec2 w = aCenter + aLocal * uSize;
   vec2 s = (w - uCam) * uZoom;              // CSS px from centre, y up
   gl_Position = vec4(s / (uView * 0.5), 0.0, 1.0);
-  vLocal = aLocal; vTerrain = aTerrain; vExtra = aExtra; vWorld = w; vLens = aLens; vCover = aCover;
+  vLocal = aLocal; vTerrain = aTerrain; vExtra = aExtra; vWorld = w; vLens = aLens; vCover = aCover; vMuni = aMuni;
 }`;
 
 const FS = `#version 300 es
 precision highp float;
-in vec2 vLocal; flat in vec4 vTerrain; flat in vec2 vExtra; in vec2 vWorld; flat in vec4 vLens; flat in vec2 vCover;
+in vec2 vLocal; flat in vec4 vTerrain; flat in vec2 vExtra; in vec2 vWorld; flat in vec4 vLens; flat in vec2 vCover; flat in float vMuni;
+uniform float uStrat;    // 1 in Strategic View (flat parchment map, pastel municipalities, crisp edges)
 uniform float uLensOn;   // 1 when a lens is active
 uniform float uDetail;   // 0 at country zoom (flat colours) -> 1 at city zoom (full art)
 uniform float uHexPx;    // hex width in device pixels
@@ -34,6 +36,7 @@ float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
+vec3 hsv2rgb(vec3 c) { vec3 p = abs(fract(c.xxx + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0); return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y); }
 float hexD(vec2 p) { p = abs(p); return max(p.x, 0.5 * p.x + 0.8660254 * p.y); }
 
 vec3 baseColor(float b) {
@@ -247,7 +250,18 @@ void main() {
       }
     }
   }
-  col = mix(flat_, det, uDetail);
+  float dtl = uStrat > 0.5 ? 0.0 : uDetail;
+  col = mix(flat_, det, dtl);
+  if (uStrat > 0.5) {
+    // Civ VI strategic map: parchment ground, a faint pastel per municipality, terrain only as a hint
+    float g0 = dot(flat_, vec3(0.299, 0.587, 0.114));
+    vec3 parch = vec3(0.90, 0.84, 0.69) * (0.80 + 0.35 * g0);
+    vec3 pas = hsv2rgb(vec3(fract(hash(vec2(vMuni, 3.7)) * 0.9 + vMuni * 0.381966), 0.34, 0.93));
+    col = mix(parch, flat_, 0.22);
+    col = mix(col, pas * (0.9 + 0.25 * g0), 0.5);
+    if (base > 3.5) col = vec3(0.55, 0.72, 0.84);
+    if (relief > 1.5) col *= 0.86;
+  }
 
   if (uLensOn > 0.5) {
     float grey = dot(col, vec3(0.299, 0.587, 0.114));
@@ -264,7 +278,12 @@ void main() {
   float d = hexD(p);
   float px = 2.0 / max(uHexPx, 1.0);
   float edge = smoothstep(0.866 - px * 1.2, 0.866, d);
-  col *= 1.0 - edge * 0.22 * smoothstep(6.0, 18.0, uHexPx);
+  if (uStrat > 0.5) {
+    float se = smoothstep(0.866 - px * 1.7, 0.866 - px * 0.3, d);
+    col = mix(col, vec3(0.30, 0.22, 0.12), se * 0.5 * smoothstep(6.0, 20.0, uHexPx));
+  } else {
+    col *= 1.0 - edge * 0.22 * smoothstep(6.0, 18.0, uHexPx);
+  }
   outColor = vec4(col, 1.0);
 }`;
 
@@ -287,6 +306,7 @@ export class HexRenderer {
   /** last lens upload, kept so it can be re-sent after a lost GPU context is restored */
   private lensColors: Float32Array | null = null;
   private lost = false;
+  private strategic = false;
 
   private canvas: HTMLCanvasElement;
   private world: World;
@@ -295,7 +315,7 @@ export class HexRenderer {
     this.canvas = canvas;
     this.world = world;
     this.count = world.hex.count;
-    const gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
+    const gl = canvas.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true });
     if (!gl) throw new Error("WebGL2 is not available in this browser");
     this.gl = gl;
     this.init();
@@ -320,7 +340,7 @@ export class HexRenderer {
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) ?? "link error");
     this.prog = prog;
-    for (const n of ["uCam", "uZoom", "uView", "uSize", "uDetail", "uHexPx", "uLensOn"]) this.u[n] = gl.getUniformLocation(prog, n);
+    for (const n of ["uCam", "uZoom", "uView", "uSize", "uDetail", "uHexPx", "uLensOn", "uStrat"]) this.u[n] = gl.getUniformLocation(prog, n);
 
     const h = world.hex;
     // unit hexagon as a triangle fan expanded to 6 triangles (18 vertices)
@@ -356,6 +376,9 @@ export class HexRenderer {
     const cover = new Float32Array(h.count * 2);
     for (let i = 0; i < h.count; i++) { cover[2 * i] = h.lcTree[i]; cover[2 * i + 1] = h.lcCrop[i]; }
     buf(cover, 5, 2, 1);
+    const muniA = new Float32Array(h.count);
+    for (let i = 0; i < h.count; i++) muniA[i] = h.muni[i];
+    buf(muniA, 6, 1, 1);
     this.lensBuf = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.lensBuf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(h.count * 4), gl.DYNAMIC_DRAW);
@@ -375,11 +398,14 @@ export class HexRenderer {
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, colors);
   }
 
+  /** Strategic View: flat parchment map with pastel municipalities, regardless of zoom. */
+  setStrategic(on: boolean): void { this.strategic = on; }
+
   draw(cam: Camera, dpr: number): void {
     const gl = this.gl;
     if (this.lost) return;
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    gl.clearColor(0.09, 0.13, 0.17, 1);
+    gl.clearColor(0, 0, 0, 0);   // transparent: the page background (vignette) shows outside the country
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(this.prog);
     const hexPx = this.world.hex.hexWidth * cam.zoom * dpr;
@@ -389,6 +415,7 @@ export class HexRenderer {
     gl.uniform1f(this.u.uSize, this.world.size);
     gl.uniform1f(this.u.uDetail, Math.min(1, Math.max(0, (hexPx - 22) / 28)));
     gl.uniform1f(this.u.uHexPx, hexPx);
+    gl.uniform1f(this.u.uStrat, this.strategic ? 1 : 0);
     gl.uniform1f(this.u.uLensOn, this.lensOn ? 1 : 0);
     gl.bindVertexArray(this.vao);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 18, this.count);

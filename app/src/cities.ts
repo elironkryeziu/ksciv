@@ -130,9 +130,14 @@ export class CityLayer {
   private villages: { hex: number; density: number }[] = [];
   private speciality = new Map<number, { tag: string; type: string }>();
   yields: BannerYields[] | null = null;
+  /** Strategic View: plain city discs instead of isometric sprites */
+  strategic = false;
+  private capital = -1;
 
   constructor(w: World) {
     this.w = w;
+    let best = -1;
+    for (const c of w.cities) if (c.pop > best) { best = c.pop; this.capital = c.muni; }
     this.districts = placeDistricts(w);
     const byHex = new Map<number, { mw: number; source: string; best: number }>();
     for (const p of w.plants) {
@@ -171,8 +176,9 @@ export class CityLayer {
   drawSprites(ctx: CanvasRenderingContext2D, cam: Camera, dpr: number): void {
     const w = this.w;
     const hexCss = w.hex.hexWidth * cam.zoom;
-    if (hexCss < 5) return;
+    if (hexCss < 5 && !this.strategic) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (this.strategic) { this.drawDiscs(ctx, cam, hexCss); return; }
     const on = (sx: number, sy: number, pad: number) => sx > -pad && sy > -pad && sx < cam.width + pad && sy < cam.height + pad;
     type S = { y: number; draw: () => void };
     const list: S[] = [];
@@ -227,6 +233,32 @@ export class CityLayer {
       } });
     }
     list.sort((a, b) => a.y - b.y).forEach((s2) => s2.draw());
+  }
+
+  /** Strategic View: a flat parchment disc with an inked rim per city (a star for the capital), small dots for towns. */
+  private drawDiscs(ctx: CanvasRenderingContext2D, cam: Camera, hexCss: number): void {
+    const w = this.w;
+    const pad = 40;
+    const disc = (hex: number, r: number, cap: boolean, sel: boolean) => {
+      const [sx, sy] = cam.toScreen(w.cx[hex], w.cy[hex]);
+      if (sx < -pad || sy < -pad || sx > cam.width + pad || sy > cam.height + pad) return;
+      ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fillStyle = "#f5e8c2"; ctx.fill();
+      ctx.lineWidth = Math.max(1.5, r * 0.2); ctx.strokeStyle = sel ? "#e9c45c" : "#4a3318"; ctx.stroke();
+      if (r >= 6) {
+        ctx.beginPath();
+        if (cap) {
+          for (let k = 0; k < 10; k++) {
+            const rr = k % 2 ? r * 0.36 : r * 0.78, a = -Math.PI / 2 + (k * Math.PI) / 5;
+            ctx[k ? "lineTo" : "moveTo"](sx + Math.cos(a) * rr, sy + Math.sin(a) * rr);
+          }
+          ctx.closePath();
+        } else ctx.arc(sx, sy, r * 0.38, 0, Math.PI * 2);
+        ctx.fillStyle = cap ? "#b8860b" : "#6b4a22"; ctx.fill();
+      }
+    };
+    if (hexCss >= 14) for (const t of w.towns) disc(t.hex, Math.max(3.5, Math.min(7, hexCss * 0.14)), false, false);
+    for (const c of w.cities) disc(c.hex, Math.max(4.5, Math.min(14, hexCss * 0.3)) * (c.muni === this.capital ? 1.2 : 1), c.muni === this.capital, c.muni === this.selectedMuni);
   }
 
   /** Icons and banners in screen space. */
@@ -286,14 +318,31 @@ export class CityLayer {
       const [sx, sy0] = cam.toScreen(w.cx[it.c.hex], w.cy[it.c.hex]);
       if (!onScreen(sx, sy0, 200)) continue;
       const sy = sy0 - Math.max(14, hexCss * (it.kind === "city" ? 0.7 : 0.5));
-      const rect = it.kind === "city" ? this.cityBanner(ctx, sx, sy, it.c as World["cities"][0], hexCss, true)
-        : this.townBanner(ctx, sx, sy, it.c, true);
-      if (placed.some((p) => overlaps(p, rect))) continue;
+      const measure = (yy: number) => it.kind === "city" ? this.cityBanner(ctx, sx, yy, it.c as World["cities"][0], hexCss, true)
+        : this.townBanner(ctx, sx, yy, it.c, true);
+      const gap = hexCss < 14 ? 3 : 0;      // breathing room between crowded country-zoom labels
+      const clash = (r: Rect) => placed.some((p) => overlaps(p, { x: r.x - gap, y: r.y - gap, w: r.w + 2 * gap, h: r.h + 2 * gap }));
+      let by = sy, rect = measure(by);
+      if (clash(rect) && it.kind === "city" && hexCss < 30) {
+        // crowded: try just below the city instead, otherwise leave the least important label out
+        by = sy0 + Math.max(14, hexCss * 0.7);
+        rect = measure(by);
+      }
+      if (clash(rect)) continue;
       placed.push(rect);
       if (it.kind === "city") this.hits.push({ muni: it.c.muni, rect });
-      if (it.kind === "city") this.cityBanner(ctx, sx, sy, it.c as World["cities"][0], hexCss, false);
-      else this.townBanner(ctx, sx, sy, it.c, false);
+      if (it.kind === "city") this.cityBanner(ctx, sx, by, it.c as World["cities"][0], hexCss, false);
+      else this.townBanner(ctx, sx, by, it.c, false);
     }
+  }
+
+  /** Municipality whose banner (not the tile) is under a screen point, or -1. */
+  bannerAt(sx: number, sy: number): number {
+    for (const h of this.hits) {
+      const r = h.rect;
+      if (sx >= r.x && sx <= r.x + r.w && sy >= r.y && sy <= r.y + r.h) return h.muni;
+    }
+    return -1;
   }
 
   /** Municipality whose banner or city tile is under a screen point, or -1. */
@@ -349,16 +398,20 @@ export class CityLayer {
     const fs = level === 0 ? 12 : 15;
     const nameFont = `small-caps 600 ${fs}px "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif`;
     const popFont = `bold ${fs - 2}px "Trebuchet MS", sans-serif`;
-    const pop = fmtPop(c.pop).toUpperCase() + (c.askEstimate ? "*" : "");
+    // country zoom: small cities show just the name; the capital gets a star
+    const showPop = !(level === 0 && c.pop < 20000);
+    const star = level === 0 && c.muni === this.capital;
+    const starW = star ? fs + 2 : 0;
+    const pop = showPop ? fmtPop(c.pop).toUpperCase() + (c.askEstimate ? "*" : "") : "";
     const growth = m.growth;
-    const arrow = growth === null ? "" : growth >= 0 ? " ▲" : " ▼";
-    const pw = textWidth(ctx, popFont, pop + arrow) + 14;
+    const arrow = growth === null || !showPop ? "" : growth >= 0 ? " ▲" : " ▼";
+    const pw = showPop ? textWidth(ctx, popFont, pop + arrow) + 14 : 0;
     const nw = textWidth(ctx, nameFont, c.name);
     const gText = level >= 1 ? (growth === null ? "—" : `${growth >= 0 ? "+" : "−"}${dec(Math.abs(growth * 100).toFixed(1))}%`) : "";
     const gw = gText ? textWidth(ctx, `bold ${fs - 3}px "Trebuchet MS", sans-serif`, gText) + 12 : 0;
     const iconW = level >= 2 ? fs * 1.6 + 6 : 0;
     const h = fs * 1.75;
-    const W = pw + nw + 22 + gw + iconW;
+    const W = (showPop ? pw + nw + 22 : nw + 20) + starW + gw + iconW;
     const spec = this.speciality.get(c.muni);
     const y2 = this.yields?.[c.muni];
     const yieldItems = level >= 3 && y2 ? [
@@ -410,7 +463,9 @@ export class CityLayer {
     ctx.beginPath(); ctx.roundRect(left, top, W, h, 6);
     ctx.fillStyle = g; ctx.fill();
     ctx.lineWidth = sel ? 2 : 1.5; ctx.strokeStyle = sel ? "#fff2b8" : "#d9b45a"; ctx.stroke();
+    ctx.textBaseline = "middle"; ctx.textAlign = "left";
     // population pill with a pointed right edge
+    if (showPop) {
     const pg = ctx.createLinearGradient(0, top, 0, top + h);
     pg.addColorStop(0, c.askEstimate ? "#8a7440" : "#e0b54e"); pg.addColorStop(1, c.askEstimate ? "#5e4d28" : "#9a7222");
     ctx.beginPath();
@@ -419,7 +474,6 @@ export class CityLayer {
     ctx.quadraticCurveTo(left + 2, top + h - 2, left + 2, top + h - 6); ctx.lineTo(left + 2, top + 6);
     ctx.quadraticCurveTo(left + 2, top + 2, left + 6, top + 2); ctx.closePath();
     ctx.fillStyle = pg; ctx.fill();
-    ctx.textBaseline = "middle"; ctx.textAlign = "left";
     ctx.font = popFont; ctx.fillStyle = "#fffaf0";
     ctx.fillText(pop, left + 8, y + 0.5);
     if (arrow) {
@@ -427,14 +481,26 @@ export class CityLayer {
       ctx.font = `bold ${fs - 5}px "Trebuchet MS", sans-serif`;
       ctx.fillText(arrow, left + 8 + textWidth(ctx, popFont, pop), y + 0.5);
     }
-    // name
+    }
+    ctx.textBaseline = "middle"; ctx.textAlign = "left";
+    // name (and the capital star)
+    const nameX = showPop ? left + pw + 14 : left + 10 + starW;  // (with a pop pill the star goes after the name)
+    if (star) {
+      const sr = fs * 0.5, scx = showPop ? nameX + nw + 4 + sr : left + 10 + sr, scy = y + 0.5;
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const rr = k % 2 ? sr * 0.45 : sr, a = -Math.PI / 2 + (k * Math.PI) / 5;
+        ctx[k ? "lineTo" : "moveTo"](scx + Math.cos(a) * rr, scy + Math.sin(a) * rr);
+      }
+      ctx.closePath(); ctx.fillStyle = "#f0c850"; ctx.fill();
+    }
     ctx.font = nameFont; ctx.fillStyle = "#fbf1d6";
-    ctx.fillText(c.name, left + pw + 14, y + 1);
+    ctx.fillText(c.name, nameX, y + 1);
     // growth
     if (gText) {
       ctx.font = `bold ${fs - 3}px "Trebuchet MS", sans-serif`;
       ctx.fillStyle = growth === null ? "#9a9280" : growth >= 0 ? "#8fe08a" : "#f08a78";
-      ctx.fillText(gText, left + pw + 14 + nw + 10, y + 0.5);
+      ctx.fillText(gText, nameX + nw + 10, y + 0.5);
     }
     // speciality icon
     if (iconW) {

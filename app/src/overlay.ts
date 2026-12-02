@@ -5,6 +5,7 @@ import type { Camera } from "./camera";
 import type { World } from "./data";
 import { CityLayer } from "./cities";
 import type { WonderLayer } from "./wonders";
+import "./mapfx.css";
 
 function pathFrom(lines: number[][]): Path2D {
   const p = new Path2D();
@@ -34,6 +35,12 @@ export class Overlay {
   selectedHex = -1;
   private muniPaths: Path2D[];
   wonders: WonderLayer | null = null;
+  /** Strategic View: simple city discs instead of sprites, inked municipality borders */
+  strategic = false;
+  setStrategic(on: boolean): void { this.strategic = on; this.cities.strategic = on; }
+  /** soft dark halo outside the border, rendered once in world space at low resolution */
+  private fogOff = false;
+  private fog: { img: HTMLCanvasElement; x0: number; y1: number; s: number } | null = null;
 
   private canvas: HTMLCanvasElement;
   private world: World;
@@ -67,6 +74,50 @@ export class Overlay {
     }
   }
 
+  /** Build the fog ring: country blurred and dilated, with the country itself cut out. Once, ~1.3 MPx. */
+  private buildFog(): void {
+    const w = this.world;
+    let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
+    for (const ring of w.borders.country) for (let i = 0; i < ring.length; i += 2) {
+      minx = Math.min(minx, ring[i]); maxx = Math.max(maxx, ring[i]);
+      miny = Math.min(miny, ring[i + 1]); maxy = Math.max(maxy, ring[i + 1]);
+    }
+    const margin = 45000;                         // metres of halo
+    const x0 = minx - margin, y1 = maxy + margin;
+    const W = maxx - minx + 2 * margin, H = maxy - miny + 2 * margin;
+    const s = 1024 / Math.max(W, H);              // pixels per metre
+    const img = document.createElement("canvas");
+    img.width = Math.ceil(W * s); img.height = Math.ceil(H * s);
+    const c = img.getContext("2d")!;
+    // world (x, y up) -> pixel ((x - x0) * s, (y1 - y) * s)
+    c.setTransform(s, 0, 0, -s, -x0 * s, y1 * s);
+    c.fillStyle = "#000";
+    c.fill(this.country);
+    // dilate by drawing a thick stroke, then blur the lot
+    c.setTransform(s, 0, 0, -s, -x0 * s, y1 * s);
+    c.strokeStyle = "#000"; c.lineJoin = "round"; c.lineWidth = 26000;
+    c.stroke(this.country);
+    const tmp = document.createElement("canvas");
+    tmp.width = img.width; tmp.height = img.height;
+    const t = tmp.getContext("2d")!;
+    if (!("filter" in t)) { this.fogOff = true; return; }   // e.g. Safari: no hard-edged fallback
+    t.filter = "blur(30px)";
+    t.drawImage(img, 0, 0);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.filter = "none";
+    c.globalCompositeOperation = "copy";
+    c.drawImage(tmp, 0, 0);
+    // tint: dark parchment-brown; cut the country out
+    c.globalCompositeOperation = "source-in";
+    c.fillStyle = "rgba(6,9,12,0.62)";
+    c.fillRect(0, 0, img.width, img.height);
+    c.globalCompositeOperation = "destination-out";
+    c.setTransform(s, 0, 0, -s, -x0 * s, y1 * s);
+    c.fillStyle = "#000";
+    c.fill(this.country);
+    this.fog = { img, x0, y1, s };
+  }
+
   draw(cam: Camera, dpr: number, hover: number): void {
     const { ctx, canvas } = this;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -77,6 +128,17 @@ export class Overlay {
     const px = 1 / z; // one device pixel in metres
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
+
+    // fog ring just outside the border (one drawImage with the camera transform)
+    if (!this.fog && !this.fogOff) this.buildFog();
+    if (this.fog) {
+      const f = this.fog!;
+      ctx.save();
+      ctx.translate(f.x0, f.y1);
+      ctx.scale(1 / f.s, -1 / f.s);
+      ctx.drawImage(f.img, 0, 0);
+      ctx.restore();
+    }
 
     // roads as pale ribbons (widths in metres, clamped to a pixel range), rail as a thin dark line
     const z0 = cam.zoom * dpr;
@@ -122,7 +184,11 @@ export class Overlay {
     ctx.lineWidth = Math.min(Math.max(1.2 * dpr, 70 * z), 5 * dpr) * px;
     ctx.stroke(this.rivers);
 
-    if (this.muniLens) {
+    if (this.strategic && !this.muniLens) {
+      ctx.strokeStyle = "rgba(74,50,24,0.7)";
+      ctx.lineWidth = 1.8 * dpr * px;
+      ctx.stroke(this.munis);
+    } else if (this.muniLens) {
       ctx.strokeStyle = "rgba(20,20,20,0.75)";
       ctx.lineWidth = 1.6 * dpr * px;
       ctx.stroke(this.munis);

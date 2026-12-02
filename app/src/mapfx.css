@@ -1,0 +1,14 @@
+/* Map backdrop: the GL canvas is transparent outside the hexes, so this shows around the country.
+   A dark ocean-parchment radial wash plus a faint static grain, and a screen-edge vignette above the
+   canvases (below every UI layer). All static: no per-frame cost. */
+html body {
+  background-color: #111a22;
+  background-image:
+    radial-gradient(ellipse 75% 70% at 50% 48%, rgba(52, 66, 74, .55) 0%, rgba(30, 42, 52, .35) 45%, rgba(8, 12, 16, .55) 100%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='2' seed='7' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .75  0 0 0 0 .68  0 0 0 0 .5  0 0 0 .5 -.12'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  background-size: 100% 100%, 240px 240px;
+}
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(ellipse 85% 80% at 50% 50%, transparent 55%, rgba(4, 7, 10, .5) 100%);
+}
