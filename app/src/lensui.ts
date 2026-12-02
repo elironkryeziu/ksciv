@@ -67,7 +67,9 @@ export function mountLensUI(
       onChange(null, state);
       return;
     }
-    state.group = l.groups ? group ?? state.group ?? Object.keys(l.groups)[0] : undefined;
+    // keep the chosen group across re-selects, but only if this lens has it
+    const keep = (g?: string) => (g !== undefined && l.groups && g in l.groups ? g : undefined);
+    state.group = l.groups ? keep(group) ?? keep(state.group) ?? Object.keys(l.groups)[0] : undefined;
     const { colors, scale, values } = lensColors(w, l, state.group);
     state.values = values; state.scale = scale;
     renderLegend(l);
@@ -106,7 +108,9 @@ export function mountLensUI(
 
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") select(null);
-    if (e.key.toLowerCase() === "l" && !(e.target instanceof HTMLInputElement)) panel.classList.toggle("collapsed");
+    const tg = e.target as HTMLElement;
+    if (tg.tagName === "INPUT" || tg.tagName === "SELECT" || tg.tagName === "TEXTAREA") return;
+    if (e.key.toLowerCase() === "l" && !e.ctrlKey && !e.metaKey && !e.altKey) panel.classList.toggle("collapsed");
   });
   const selectById = (id: string | null, g?: string) => select(id ? lenses.find((l) => l.id === id) ?? null : null, g);
   (window as unknown as Record<string, unknown>).__lens = selectById;

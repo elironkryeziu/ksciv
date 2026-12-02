@@ -7,7 +7,8 @@ export type Lang = "en" | "sq";
 function initialLang(): Lang {
   const q = new URLSearchParams(location.search).get("lang");
   if (q === "sq" || q === "en") return q;
-  const saved = localStorage.getItem("kosovo-civ-lang");
+  let saved: string | null = null;
+  try { saved = localStorage.getItem("kosovo-civ-lang"); } catch { /* storage blocked (privacy mode, sandboxed iframe) */ }
   if (saved === "sq" || saved === "en") return saved;
   return navigator.language.toLowerCase().startsWith("sq") ? "sq" : "en";
 }
@@ -16,9 +17,9 @@ export const LANG: Lang = initialLang();
 document.documentElement.lang = LANG;
 
 export function setLang(l: Lang): void {
-  localStorage.setItem("kosovo-civ-lang", l);
   const u = new URL(location.href);
   u.searchParams.delete("lang");
+  try { localStorage.setItem("kosovo-civ-lang", l); } catch { u.searchParams.set("lang", l); /* storage blocked: carry it in the URL */ }
   location.href = u.toString();
 }
 

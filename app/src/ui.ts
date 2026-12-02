@@ -34,7 +34,16 @@ export class Drawer {
     window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !this.el.hidden) this.close(); });
   }
 
+  /** Run the current panel's cleanup exactly once (when it closes or another panel replaces it). */
+  private leave(): void {
+    const f = this.onClose;
+    this.onClose = null;
+    f?.();
+  }
+
+  /** Opens a panel. The previous panel's onClose runs first, so set onClose *after* calling open(). */
   open(id: string, title: string, html: string | HTMLElement): HTMLElement {
+    this.leave();
     this.current = id;
     this.titleEl.innerHTML = title;
     this.body.replaceChildren();
@@ -52,7 +61,7 @@ export class Drawer {
     this.el.hidden = true;
     this.current = "";
     document.querySelectorAll<HTMLButtonElement>(".topbar .tb").forEach((b) => b.classList.remove("on"));
-    this.onClose?.();
+    this.leave();
   }
 }
 
@@ -66,8 +75,8 @@ export function topbarButton(id: string, label: string, key: string, onClick: ()
   bar.append(b);
   window.addEventListener("keydown", (e) => {
     const t = e.target as HTMLElement;
-    if (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA") return;
-    if (e.key.toLowerCase() === key.toLowerCase() && !e.metaKey && !e.ctrlKey) onClick();
+    if (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable) return;
+    if (e.key.toLowerCase() === key.toLowerCase() && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat) onClick();
   });
 }
 
