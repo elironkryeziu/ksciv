@@ -1,5 +1,5 @@
 import "./style.css";
-import { Camera } from "./camera";
+import { Camera, CameraController } from "./camera";
 import { fmtEur, fmtPop, getJSON, hexAt, loadWorld, type World } from "./data";
 import { HexRenderer } from "./hexgl";
 import { Overlay } from "./overlay";
@@ -18,6 +18,9 @@ import { Almanac } from "./almanac";
 import { mountNationBar } from "./nationbar";
 import { setIconLoadHandler } from "./icons";
 import { openMuniView } from "./munview";
+import { mountMinimap } from "./minimap";
+import { mountZoomControl } from "./zoomctl";
+import { mountQuickCard } from "./quickcard";
 
 const BASE_LABEL = ["Grassland", "Plains (cropland)", "Marsh", "Rocky", "Lake"].map((s) => t(s));
 const RELIEF_LABEL = ["", "Hills", "Mountains"].map((s) => (s ? t(s) : s));
@@ -56,8 +59,10 @@ async function main(): Promise<void> {
   status.remove();
   const overlay = new Overlay(ovCanvas, world);
   const lenses = localizeLenses(lensFile);
+  let minimap: { setLens(c: Float32Array | null): void } | null = null; // mounted after the camera exists
   const { state: lensState, select: selectLens, custom: customLens } = mountLensUI(world, lenses, (colors, st) => {
     hexR.setLens(colors);
+    minimap?.setLens(colors);
     overlay.muniLens = st.lens?.level === "muni";
     redraw();
   });
@@ -111,11 +116,22 @@ async function main(): Promise<void> {
     const px = (v: string) => parseFloat(cs.getPropertyValue(v)) || 0;
     return { top: px("--top-h"), bottom: px("--bottom-h"), left: isMobile() ? 0 : 230 };
   };
-  const fitAll = () => {
+  const fitArgs = () => {
     const ins = insets();
-    cam.fit(minx, miny, maxx, maxy, isMobile() ? 12 : 30, ins.top, ins.left, ins.bottom);
+    return [minx, miny, maxx, maxy, isMobile() ? 12 : 30, ins.top, ins.left, ins.bottom] as const;
   };
+  const fitAll = () => cam.fit(...fitArgs());
   fitAll();
+  /** Camera animation: smooth/stepped zoom, flights, inertia, soft bounds. Other modules (zoom ladder, minimap) use this. */
+  const camCtl = new CameraController(cam, {
+    hexWidth: world.hex.hexWidth,
+    bounds: { minx, miny, maxx, maxy },
+    homeView: () => cam.fitView(...fitArgs()),
+    moving,
+  });
+  // The map moves under a stationary mouse: drop the stale tooltip/hover, and redo the hit-test once it settles.
+  camCtl.onMotion = () => clearHover();
+  camCtl.onSettle = () => { if (lastPtr && pointers.size === 0) updateHover(lastPtr.x, lastPtr.y); };
   let touched = false; // refit on rotation until the user has moved the map themselves
   window.addEventListener("resize", () => { resize(); if (!touched) fitAll(); });
 
@@ -124,31 +140,15 @@ async function main(): Promise<void> {
   const wonders = new WonderLayer(world, wonderFile);
   overlay.wonders = wonders;
   setIconLoadHandler(redraw);
-  let anim = 0;
   const flyTo = (hex: number, zoom = 0.05) => {
-    const from = { x: cam.x, y: cam.y, z: cam.zoom };
     // keep the target left of the drawer (420 px wide); on phones, above the bottom sheet (~55% of the height)
-    let to = { x: world.cx[hex] + 210 / zoom, y: world.cy[hex], z: zoom };
+    let to = { x: world.cx[hex] + 210 / zoom, y: world.cy[hex] };
     if (isMobile()) {
       const ins = insets();
       const sy = (ins.top + cam.height * 0.5 - ins.bottom) / 2; // middle of the strip between top bar and sheet (50dvh)
-      to = { x: world.cx[hex], y: world.cy[hex] + (sy - cam.height / 2) / zoom, z: zoom };
+      to = { x: world.cx[hex], y: world.cy[hex] + (sy - cam.height / 2) / zoom };
     }
-    const t0 = performance.now();
-    const id = ++anim;
-    const step = (t: number) => {
-      if (id !== anim) return;
-      const k = Math.min(1, (t - t0) / 650);
-      const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
-      const lz = Math.log(from.z) + (Math.log(to.z) - Math.log(from.z)) * e;
-      cam.zoom = Math.exp(lz);
-      cam.x = from.x + (to.x - from.x) * e;
-      cam.y = from.y + (to.y - from.y) * e;
-      moving();
-      redraw();
-      if (k < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
+    camCtl.flyTo(to.x, to.y, zoom);
   };
   const showWonders = () => drawer.current === "wonders" ? drawer.close() : openWonders(drawer, world, wonders, flyTo, redraw);
   topbarButton("wonders", t("Wonders"), "W", showWonders);
@@ -180,6 +180,20 @@ async function main(): Promise<void> {
     redraw();
   };
 
+  // Quick card: small selection card for map clicks (see quickcard.ts)
+  let lastClick: { key: string; t: number } | null = null;
+  const quickCard = mountQuickCard({
+    world, cam, camCtl, lensState, yields: () => overlay.cities.yields ?? [],
+    openMuni: (m, hx) => showMuni(m, hx), openCity: (m) => showCity(m, false),
+    topInset: () => insets().top,
+    onHide: () => {
+      lastClick = null;
+      if (drawer.current === "muni" || drawer.current === "city") return; // the panel owns the selection now
+      overlay.selectedHex = -1; overlay.highlightMuni = -1; overlay.cities.selectedMuni = -1;
+      redraw();
+    },
+  });
+
   // debug switches for performance probes (window.__dbg)
   const dbg = { skipGL: false, skipOverlay: false };
   (window as unknown as Record<string, unknown>).__dbg = dbg;
@@ -195,6 +209,7 @@ async function main(): Promise<void> {
     }
     if (!dbg.skipGL) hexR.draw(cam, glDpr);
     if (!dbg.skipOverlay) overlay.draw(cam, dpr, hover);
+    camCtl.emit();
     frameTimes.push(performance.now() - t0);
     if (frameTimes.length > 600) frameTimes.shift();
   }
@@ -207,10 +222,50 @@ async function main(): Promise<void> {
     const [a, b] = [...pointers.values()];
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
   };
+  let lastPtr: { x: number; y: number } | null = null; // last mouse position over the canvas
+  let tipTimer = 0;
+  const hideTip = () => { clearTimeout(tipTimer); tipTimer = 0; tip.hidden = true; };
+  /** Drop hover state and tooltip (the map moved under the pointer). */
+  const clearHover = () => {
+    const dirty = hover !== -1 || overlay.hoverLink !== -1 || overlay.hoverMotorway !== -1 || overlay.cities.hoverMuni !== -1;
+    hover = -1; overlay.hoverLink = -1; overlay.hoverMotorway = -1; overlay.cities.hoverMuni = -1;
+    hideTip();
+    if (dirty) redraw();
+  };
+  /** Hit-test the point under (sx, sy) and update hover highlight + tooltip. */
+  function updateHover(sx: number, sy: number): void {
+    if (camCtl.busy) return; // camera is moving; onSettle calls this again
+    const mw = motorwayAt(sx, sy);
+    if (mw !== overlay.hoverMotorway) { overlay.hoverMotorway = mw; redraw(); }
+    if (mw >= 0) {
+      if (overlay.hoverLink !== -1) { overlay.hoverLink = -1; redraw(); }
+      hideTip(); showMotorwayTip(mw, sx, sy);
+      return;
+    }
+    const link = linkAt(sx, sy);
+    if (link !== overlay.hoverLink) { overlay.hoverLink = link; redraw(); }
+    if (link >= 0) { hideTip(); showLinkTip(link, sx, sy); return; }
+    const [wx, wy] = cam.toWorld(sx, sy);
+    const h = hexAt(world, wx, wy);
+    if (h !== hover) {
+      hover = h;
+      overlay.cities.hoverMuni = h >= 0 ? world.hex.muni[h] : -1;
+      redraw();
+    }
+    if (h < 0 || !tip.hidden) { clearTimeout(tipTimer); tipTimer = 0; showTip(h, sx, sy); return; }
+    // short delay when landing on a hex from no tooltip; keep the pending timer while the pointer drifts within it
+    if (!tipTimer || pendingHex !== h) {
+      clearTimeout(tipTimer);
+      pendingHex = h;
+      tipTimer = window.setTimeout(() => { tipTimer = 0; if (lastPtr && !camCtl.busy) showTip(h, lastPtr.x, lastPtr.y); }, 200);
+    }
+  }
+  let pendingHex = -1;
   ovCanvas.addEventListener("pointerdown", (e) => {
     downAt = { x: e.clientX, y: e.clientY };
     touched = true;
-    anim++; // cancel any camera animation
+    camCtl.beginDrag(); // cancels animations and inertia
+    hideTip();
     ovCanvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     ovCanvas.classList.add("dragging");
@@ -220,38 +275,21 @@ async function main(): Promise<void> {
     if (prev) {
       moving();
       if (pointers.size === 2) {
-        // two fingers: the midpoint pans and the spread zooms around it
+        // two fingers: the midpoint pans and the spread zooms around it (direct, unsmoothed)
         const before = pinch();
         prev.x = e.clientX; prev.y = e.clientY;
         const after = pinch();
-        cam.panPixels(after.x - before.x, after.y - before.y);
-        if (before.d > 0) cam.zoomAt(after.x, after.y, after.d / before.d);
+        camCtl.pinch(after.x - before.x, after.y - before.y, after.x, after.y, before.d > 0 ? after.d / before.d : 1);
       } else {
-        if (pointers.size === 1) cam.panPixels(e.clientX - prev.x, e.clientY - prev.y);
+        if (pointers.size === 1) camCtl.dragBy(e.clientX - prev.x, e.clientY - prev.y);
         prev.x = e.clientX; prev.y = e.clientY;
       }
       redraw();
-      tip.hidden = true;
+      hideTip();
       return;
     }
-    const [wx, wy] = cam.toWorld(e.clientX, e.clientY);
-    const mw = motorwayAt(e.clientX, e.clientY);
-    if (mw !== overlay.hoverMotorway) { overlay.hoverMotorway = mw; redraw(); }
-    if (mw >= 0) {
-      if (overlay.hoverLink !== -1) { overlay.hoverLink = -1; redraw(); }
-      showMotorwayTip(mw, e.clientX, e.clientY);
-      return;
-    }
-    const link = linkAt(e.clientX, e.clientY);
-    if (link !== overlay.hoverLink) { overlay.hoverLink = link; redraw(); }
-    if (link >= 0) { showLinkTip(link, e.clientX, e.clientY); return; }
-    const h = hexAt(world, wx, wy);
-    if (h !== hover) {
-      hover = h;
-      overlay.cities.hoverMuni = h >= 0 ? world.hex.muni[h] : -1;
-      redraw();
-    }
-    showTip(h, e.clientX, e.clientY);
+    lastPtr = { x: e.clientX, y: e.clientY };
+    updateHover(e.clientX, e.clientY);
   });
   const endPointer = (e: PointerEvent) => {
     const slop = e.pointerType === "touch" ? 10 : 5; // fingers wobble more than a mouse
@@ -259,38 +297,49 @@ async function main(): Promise<void> {
       onClick(e.clientX, e.clientY);
     }
     downAt = null;
-    pointers.delete(e.pointerId);
-    if (pointers.size === 0) ovCanvas.classList.remove("dragging");
+    if (pointers.delete(e.pointerId) && pointers.size === 0) {
+      ovCanvas.classList.remove("dragging");
+      camCtl.endDrag(); // inertia + ease back inside the bounds
+    }
+    if (e.pointerType === "mouse") lastPtr = { x: e.clientX, y: e.clientY };
   };
   ovCanvas.addEventListener("pointerup", endPointer);
   ovCanvas.addEventListener("pointercancel", endPointer);
   ovCanvas.addEventListener("pointerleave", () => {
-    overlay.hoverLink = -1;
-    overlay.hoverMotorway = -1;
-    hover = -1; overlay.cities.hoverMuni = -1; tip.hidden = true; redraw();
+    if (pointers.size) return; // captured drag: the pointer may leave the canvas box while dragging
+    lastPtr = null;
+    clearHover();
   });
-  ovCanvas.addEventListener("wheel", (e) => {
-    e.preventDefault();
-    moving();
-    // deltaMode 1 = lines (Firefox with a mouse wheel), 2 = pages; normalise to pixels
-    const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? cam.height : 1);
-    cam.zoomAt(e.clientX, e.clientY, Math.exp(-Math.max(-300, Math.min(300, dy)) * 0.0015));
-    redraw();
-  }, { passive: false });
+  ovCanvas.addEventListener("wheel", (e) => camCtl.wheel(e), { passive: false });
 
   function onClick(sx: number, sy: number): void {
-    tip.hidden = true;
+    hideTip();
     const won = wonders.at(cam, sx, sy);
     if (won) {
       openWonders(drawer, world, wonders, flyTo, redraw, won);
       return;
     }
-    // city tile or banner -> City View; anywhere else on the map -> Municipality View
+    // City tile or banner / hex: first click selects and shows the quick card; a second click on the same target
+    // within 350 ms (or Enter, or a card button) opens the full panel. With a muni/city panel open, selection follows the click.
     const muni = overlay.cities.cityAt(cam, sx, sy);
-    if (muni >= 0) { showCity(muni); return; }
     const [wx, wy] = cam.toWorld(sx, sy);
-    const h = hexAt(world, wx, wy);
-    if (h >= 0) showMuni(world.hex.muni[h], h);
+    const h = muni >= 0 ? -1 : hexAt(world, wx, wy);
+    if (muni < 0 && h < 0) { quickCard.hide(); lastClick = null; return; }
+    const key = muni >= 0 ? `c${muni}` : `h${h}`;
+    const now = performance.now();
+    const dbl = lastClick !== null && lastClick.key === key && now - lastClick.t < 350;
+    lastClick = { key, t: now };
+    const panelOpen = drawer.current === "city" || drawer.current === "muni";
+    if (dbl && quickCard.target) { quickCard.commit(); return; }
+    if (panelOpen || (isMobile() && drawer.current)) {
+      quickCard.hide();
+      if (muni >= 0) showCity(muni, false); else showMuni(world.hex.muni[h], h);
+      return;
+    }
+    quickCard.show(muni >= 0 ? { kind: "city", muni } : { kind: "hex", hex: h });
+    if (muni >= 0) { overlay.cities.selectedMuni = muni; overlay.highlightMuni = -1; overlay.selectedHex = -1; }
+    else { overlay.cities.selectedMuni = -1; overlay.highlightMuni = world.hex.muni[h]; overlay.selectedHex = h; }
+    redraw();
   }
 
   /** Distance in px from a screen point to a polyline in world coords. */
@@ -445,12 +494,15 @@ async function main(): Promise<void> {
   });
   const showHelp = (section?: string) => almanac.isOpen && !section ? almanac.close() : almanac.show(section);
   topbarButton("help", tr("Almanac", "Almanaku"), "?", () => showHelp());
+  minimap = mountMinimap(world, camCtl, { minx, miny, maxx, maxy });
+  mountZoomControl(camCtl);
   mountNationBar(world, cityData, {
     openCity: (m) => showCity(m),
     openPlace: (m, hex) => { flyTo(hex, 0.06); showMuni(m, hex); },
   });
   mountLangSwitch();
   (window as unknown as Record<string, unknown>).__cam = cam;
+  (window as unknown as Record<string, unknown>).__camCtl = camCtl;
   (window as unknown as Record<string, unknown>).__world = world;
   (window as unknown as Record<string, unknown>).__open = (id: string, arg?: number) => {
     if (id === "wonders") showWonders();
