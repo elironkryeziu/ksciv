@@ -1,0 +1,56 @@
+/* Minimap + zoom control (bottom right). Layout vars are written by minimap.ts. */
+:root { --mm-right: 12px; --mm-bottom: 14px; --mm-h: 34px; }
+.mm {
+  position: fixed; right: var(--mm-right); bottom: var(--mm-bottom); z-index: 14;
+  padding: 4px; background: linear-gradient(#2a2416, #15130d); border: 1px solid var(--panel-edge); border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.55), inset 0 0 0 1px rgba(233,196,92,.18);
+  transition: right .18s ease, bottom .18s ease;
+}
+.mm-view { position: relative; display: block; border-radius: 3px; overflow: hidden; background: #0f1a24; box-shadow: inset 0 0 0 1px #000; cursor: crosshair; touch-action: none; }
+.mm-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.mm-toggle {
+  position: absolute; top: 6px; left: 6px; width: 20px; height: 20px; padding: 0; display: grid; place-items: center;
+  color: var(--gold); background: rgba(18,24,30,.8); border: 1px solid #5a4a28; border-radius: 3px; cursor: pointer; opacity: .75;
+}
+.mm-toggle:hover, .mm-toggle:focus-visible { opacity: 1; border-color: var(--gold); }
+.mm-toggle svg { width: 13px; height: 13px; }
+.mm.collapsed { padding: 0; width: 36px; height: 36px; background: linear-gradient(#2b3947, #1c2630); border-color: #5a4a28; }
+.mm.collapsed:hover { border-color: var(--gold); }
+.mm.collapsed .mm-view { display: none; }
+.mm.collapsed .mm-toggle { position: static; width: 100%; height: 100%; border: 0; background: none; opacity: 1; }
+.mm.collapsed .mm-toggle svg { width: 20px; height: 20px; }
+
+.zc {
+  position: fixed; right: var(--mm-right); bottom: calc(var(--mm-bottom) + var(--mm-h) + 10px); z-index: 14; width: 36px;
+  display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0;
+  background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 18px; box-shadow: 0 4px 16px rgba(0,0,0,.5);
+  transition: right .18s ease, bottom .18s ease;
+}
+.zc button { font: inherit; color: var(--text); cursor: pointer; padding: 0; border: 1px solid #5a4a28; background: linear-gradient(#2b3947, #1c2630); }
+.zc button:hover, .zc button:focus-visible { border-color: var(--gold); color: #fff; }
+.zc .zc-step { width: 26px; height: 26px; border-radius: 50%; font-size: 18px; line-height: 1; display: grid; place-items: center; }
+.zc .zc-step:disabled { opacity: .4; cursor: default; border-color: #5a4a28; }
+.zc .zc-ladder { display: flex; flex-direction: column; gap: 0; width: 100%; margin: 2px 0; }
+.zc .zc-rung { position: relative; width: 100%; height: 20px; border: 0; background: none; display: grid; place-items: center; }
+.zc .zc-rung:hover, .zc .zc-rung:focus-visible { background: none; }
+.zc .zc-rung::after { content: ""; width: 12px; height: 4px; border-radius: 2px; background: #3a3626; border: 1px solid #6b5a2c; transition: background .15s, box-shadow .15s, width .15s; }
+.zc .zc-rung:hover::after { background: #7a6530; }
+.zc .zc-rung.on::after { width: 16px; background: var(--gold); border-color: #fff3cf; box-shadow: 0 0 6px rgba(233,196,92,.8); }
+.zc .zc-rung::before {
+  content: attr(data-label); position: absolute; right: calc(100% + 6px); top: 50%; transform: translateY(-50%); white-space: nowrap;
+  padding: 2px 7px; font-size: 11.5px; color: var(--text); background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 3px;
+  opacity: 0; pointer-events: none; transition: opacity .12s;
+}
+.zc .zc-rung:hover::before, .zc .zc-rung:focus-visible::before { opacity: 1; }
+.zc .zc-home { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: var(--gold); margin-top: 2px; }
+.zc .zc-home svg { width: 22px; height: 22px; }
+
+@media (max-width: 760px) {
+  :root { --mm-right: 8px; --mm-bottom: calc(var(--bottom-h) + 8px); }
+  .zc .zc-ladder { display: none; }
+  .zc { gap: 4px; }
+  .mm { z-index: 13; }
+}
+@media (prefers-reduced-motion: reduce) { .mm, .zc { transition: none; } }
+
+:root.mm-hide .mm, :root.mm-hide .zc { display: none; }

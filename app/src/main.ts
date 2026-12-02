@@ -18,6 +18,9 @@ import { Almanac } from "./almanac";
 import { mountNationBar } from "./nationbar";
 import { setIconLoadHandler } from "./icons";
 import { openMuniView } from "./munview";
+import { mountMinimap } from "./minimap";
+import { mountZoomControl } from "./zoomctl";
+import { mountQuickCard } from "./quickcard";
 
 const BASE_LABEL = ["Grassland", "Plains (cropland)", "Marsh", "Rocky", "Lake"].map((s) => t(s));
 const RELIEF_LABEL = ["", "Hills", "Mountains"].map((s) => (s ? t(s) : s));
@@ -56,8 +59,10 @@ async function main(): Promise<void> {
   status.remove();
   const overlay = new Overlay(ovCanvas, world);
   const lenses = localizeLenses(lensFile);
+  let minimap: { setLens(c: Float32Array | null): void } | null = null; // mounted after the camera exists
   const { state: lensState, select: selectLens, custom: customLens } = mountLensUI(world, lenses, (colors, st) => {
     hexR.setLens(colors);
+    minimap?.setLens(colors);
     overlay.muniLens = st.lens?.level === "muni";
     redraw();
   });
@@ -174,6 +179,20 @@ async function main(): Promise<void> {
     if (fly && city) flyTo(city.hex, Math.max(cam.zoom, 0.03));
     redraw();
   };
+
+  // Quick card: small selection card for map clicks (see quickcard.ts)
+  let lastClick: { key: string; t: number } | null = null;
+  const quickCard = mountQuickCard({
+    world, cam, camCtl, lensState, yields: () => overlay.cities.yields ?? [],
+    openMuni: (m, hx) => showMuni(m, hx), openCity: (m) => showCity(m, false),
+    topInset: () => insets().top,
+    onHide: () => {
+      lastClick = null;
+      if (drawer.current === "muni" || drawer.current === "city") return; // the panel owns the selection now
+      overlay.selectedHex = -1; overlay.highlightMuni = -1; overlay.cities.selectedMuni = -1;
+      redraw();
+    },
+  });
 
   // debug switches for performance probes (window.__dbg)
   const dbg = { skipGL: false, skipOverlay: false };
@@ -300,12 +319,27 @@ async function main(): Promise<void> {
       openWonders(drawer, world, wonders, flyTo, redraw, won);
       return;
     }
-    // city tile or banner -> City View; anywhere else on the map -> Municipality View
+    // City tile or banner / hex: first click selects and shows the quick card; a second click on the same target
+    // within 350 ms (or Enter, or a card button) opens the full panel. With a muni/city panel open, selection follows the click.
     const muni = overlay.cities.cityAt(cam, sx, sy);
-    if (muni >= 0) { showCity(muni); return; }
     const [wx, wy] = cam.toWorld(sx, sy);
-    const h = hexAt(world, wx, wy);
-    if (h >= 0) showMuni(world.hex.muni[h], h);
+    const h = muni >= 0 ? -1 : hexAt(world, wx, wy);
+    if (muni < 0 && h < 0) { quickCard.hide(); lastClick = null; return; }
+    const key = muni >= 0 ? `c${muni}` : `h${h}`;
+    const now = performance.now();
+    const dbl = lastClick !== null && lastClick.key === key && now - lastClick.t < 350;
+    lastClick = { key, t: now };
+    const panelOpen = drawer.current === "city" || drawer.current === "muni";
+    if (dbl && quickCard.target) { quickCard.commit(); return; }
+    if (panelOpen || (isMobile() && drawer.current)) {
+      quickCard.hide();
+      if (muni >= 0) showCity(muni, false); else showMuni(world.hex.muni[h], h);
+      return;
+    }
+    quickCard.show(muni >= 0 ? { kind: "city", muni } : { kind: "hex", hex: h });
+    if (muni >= 0) { overlay.cities.selectedMuni = muni; overlay.highlightMuni = -1; overlay.selectedHex = -1; }
+    else { overlay.cities.selectedMuni = -1; overlay.highlightMuni = world.hex.muni[h]; overlay.selectedHex = h; }
+    redraw();
   }
 
   /** Distance in px from a screen point to a polyline in world coords. */
@@ -460,6 +494,8 @@ async function main(): Promise<void> {
   });
   const showHelp = (section?: string) => almanac.isOpen && !section ? almanac.close() : almanac.show(section);
   topbarButton("help", tr("Almanac", "Almanaku"), "?", () => showHelp());
+  minimap = mountMinimap(world, camCtl, { minx, miny, maxx, maxy });
+  mountZoomControl(camCtl);
   mountNationBar(world, cityData, {
     openCity: (m) => showCity(m),
     openPlace: (m, hex) => { flyTo(hex, 0.06); showMuni(m, hex); },
