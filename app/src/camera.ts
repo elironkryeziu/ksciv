@@ -198,6 +198,22 @@ export class CameraController {
     this.wake();
   }
 
+  /** Pan immediately by a screen-pixel delta (keyboard / edge scroll): the view moves toward (dx, dy), with the
+   *  same rubber-band resistance as a drag. Call `release()` when the input stops so it eases back inside the bounds. */
+  nudge(dx: number, dy: number): void {
+    if (this.dragging) return;
+    this.cancel();
+    const c = this.cam;
+    const l = this.limits();
+    c.x = this.band(c.x, c.x + dx / c.zoom, l.minX, l.maxX);
+    c.y = this.band(c.y, c.y - dy / c.zoom, l.minY, l.maxY);
+    this.onMotion?.();
+    this.opts.moving();
+  }
+
+  /** End of a nudge series: settle (spring back inside the soft bounds, then fire onSettle). */
+  release(): void { if (!this.dragging) this.wake(); }
+
   /** Stop every animation (pointerdown, programmatic takeover). */
   cancel(): void {
     this.fly = null; this.zoomOn = false; this.panOn = false; this.vx = this.vy = 0;

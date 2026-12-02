@@ -21,6 +21,7 @@ import { openMuniView } from "./munview";
 import { mountMinimap } from "./minimap";
 import { mountZoomControl } from "./zoomctl";
 import { mountQuickCard } from "./quickcard";
+import { mountNav, type Nav, type Panel, type StepInfo } from "./nav";
 
 const BASE_LABEL = ["Grassland", "Plains (cropland)", "Marsh", "Rocky", "Lake"].map((s) => t(s));
 const RELIEF_LABEL = ["", "Hills", "Mountains"].map((s) => (s ? t(s) : s));
@@ -59,11 +60,13 @@ async function main(): Promise<void> {
   status.remove();
   const overlay = new Overlay(ovCanvas, world);
   const lenses = localizeLenses(lensFile);
+  let nav: Nav | null = null; // mounted once everything it drives exists
   let minimap: { setLens(c: Float32Array | null): void } | null = null; // mounted after the camera exists
   const { state: lensState, select: selectLens, custom: customLens } = mountLensUI(world, lenses, (colors, st) => {
     hexR.setLens(colors);
     minimap?.setLens(colors);
     overlay.muniLens = st.lens?.level === "muni";
+    nav?.dirty();
     redraw();
   });
   let dpr = 1;
@@ -114,7 +117,7 @@ async function main(): Promise<void> {
   const insets = () => {
     const cs = getComputedStyle(document.documentElement);
     const px = (v: string) => parseFloat(cs.getPropertyValue(v)) || 0;
-    return { top: px("--top-h"), bottom: px("--bottom-h"), left: isMobile() ? 0 : 230 };
+    return { top: px("--top-h"), bottom: px("--bottom-h"), left: isMobile() ? 0 : 64 };
   };
   const fitArgs = () => {
     const ins = insets();
@@ -140,7 +143,8 @@ async function main(): Promise<void> {
   const wonders = new WonderLayer(world, wonderFile);
   overlay.wonders = wonders;
   setIconLoadHandler(redraw);
-  const flyTo = (hex: number, zoom = 0.05) => {
+  /** Camera centre that puts `hex` clear of the drawer. */
+  const viewFor = (hex: number, zoom: number) => {
     // keep the target left of the drawer (420 px wide); on phones, above the bottom sheet (~55% of the height)
     let to = { x: world.cx[hex] + 210 / zoom, y: world.cy[hex] };
     if (isMobile()) {
@@ -148,9 +152,23 @@ async function main(): Promise<void> {
       const sy = (ins.top + cam.height * 0.5 - ins.bottom) / 2; // middle of the strip between top bar and sheet (50dvh)
       to = { x: world.cx[hex], y: world.cy[hex] + (sy - cam.height / 2) / zoom };
     }
+    return to;
+  };
+  const flyTo = (hex: number, zoom = 0.05) => {
+    const to = viewFor(hex, zoom);
     camCtl.flyTo(to.x, to.y, zoom);
   };
-  const showWonders = () => drawer.current === "wonders" ? drawer.close() : openWonders(drawer, world, wonders, flyTo, redraw);
+  const openWondersUI = (won?: Parameters<typeof openWonders>[5]) => {
+    openWonders(drawer, world, wonders, flyTo, redraw, won);
+    nav?.decorateWonders();
+    nav?.panelChanged();
+  };
+  const showWonders = () => drawer.current === "wonders" ? drawer.close() : openWondersUI();
+  {
+    // closing a panel (X, Esc, toggle key) updates the URL and ends a running tour
+    const close = drawer.close.bind(drawer);
+    drawer.close = () => { close(); nav?.onDrawerClose(); nav?.panelChanged(); };
+  }
   topbarButton("wonders", t("Wonders"), "W", showWonders);
   const showAdvisors = () => drawer.current === "advisors" ? drawer.close()
     : openAdvisors(drawer, advisors, (lens, hex) => {
@@ -161,16 +179,35 @@ async function main(): Promise<void> {
   overlay.cities.yields = cityData.munis.map((y) => ({ food: y.food.value, production: y.production.value,
     gold: y.gold.value, science: y.science.value, culture: y.culture.value }));
   // Panels: open first (Drawer.open runs the previous panel's onClose), then set the map state.
+  const cityHex = (muni: number) => world.cities.find((c) => c.muni === muni)?.hex ?? -1;
+  // next / previous by population rank (wraps); the position shows as "3 / 38"
+  const byPop = (ids: number[]) => ids.sort((a, b) => world.munis[b].pop - world.munis[a].pop);
+  const cityOrder = byPop(world.cities.map((c) => c.muni));
+  const muniOrder = byPop(world.munis.map((_, i) => i));
+  const stepInfo = (order: number[], m: number, go: (m: number) => void): StepInfo => {
+    const i = Math.max(0, order.indexOf(m));
+    return { pos: i + 1, total: order.length, go: (dir) => go(order[(i + dir + order.length) % order.length]) };
+  };
+  let curCity = -1;
+  let curMuni = { m: -1, hex: -1 };
+  const stepMuni = (m: number) => {
+    const hx = cityHex(m);
+    showMuni(m, hx);
+    if (hx >= 0) flyTo(hx, Math.max(cam.zoom, 0.03));
+  };
   const showMuni = (muni: number, hex: number) => {
-    openMuniView(drawer, world, cityData, lenses, muni, hex, { openCity: (m) => showCity(m) });
+    openMuniView(drawer, world, cityData, lenses, muni, hex, { openCity: (m) => showCity(m), step: stepInfo(muniOrder, muni, stepMuni) });
+    curMuni = { m: muni, hex };
     overlay.cities.selectedMuni = -1;
     overlay.highlightMuni = muni;
     overlay.selectedHex = hex;
     drawer.onClose = () => { overlay.highlightMuni = -1; overlay.selectedHex = -1; redraw(); };
     redraw();
+    nav?.panelChanged();
   };
   const showCity = (muni: number, fly = true) => {
-    openCityView(drawer, world, cityData, muni);
+    openCityView(drawer, world, cityData, muni, stepInfo(cityOrder, muni, (m) => showCity(m)));
+    curCity = muni;
     overlay.cities.selectedMuni = muni;
     overlay.highlightMuni = -1;
     overlay.selectedHex = -1;
@@ -178,6 +215,7 @@ async function main(): Promise<void> {
     const city = world.cities.find((c) => c.muni === muni);
     if (fly && city) flyTo(city.hex, Math.max(cam.zoom, 0.03));
     redraw();
+    nav?.panelChanged();
   };
 
   // Quick card: small selection card for map clicks (see quickcard.ts)
@@ -314,9 +352,9 @@ async function main(): Promise<void> {
 
   function onClick(sx: number, sy: number): void {
     hideTip();
-    const won = wonders.at(cam, sx, sy);
+    const won = overlay.cities.bannerAt(sx, sy) >= 0 ? null : wonders.at(cam, sx, sy); // banners beat wonder medallions
     if (won) {
-      openWonders(drawer, world, wonders, flyTo, redraw, won);
+      openWondersUI(won);
       return;
     }
     // City tile or banner / hex: first click selects and shows the quick card; a second click on the same target
@@ -495,12 +533,49 @@ async function main(): Promise<void> {
   const showHelp = (section?: string) => almanac.isOpen && !section ? almanac.close() : almanac.show(section);
   topbarButton("help", tr("Almanac", "Almanaku"), "?", () => showHelp());
   minimap = mountMinimap(world, camCtl, { minx, miny, maxx, maxy });
-  mountZoomControl(camCtl);
+  mountZoomControl(camCtl, (on) => { hexR.setStrategic(on); overlay.setStrategic(on); redraw(); }); // Strategic View (V)
   mountNationBar(world, cityData, {
     openCity: (m) => showCity(m),
     openPlace: (m, hex) => { flyTo(hex, 0.06); showMuni(m, hex); },
   });
   mountLangSwitch();
+  nav = mountNav({
+    world, cam, camCtl, drawer, canvas: ovCanvas, wonders, lensIds: lenses.map((l) => l.id),
+    currentLens: () => {
+      const l = lensState.lens;
+      return l && lenses.some((x) => x.id === l.id) ? { id: l.id, group: lensState.group ?? null } : { id: null, group: null };
+    },
+    selectLens: (id, g) => (window as unknown as { __lens?: (i: string | null, g?: string) => void }).__lens?.(id, g),
+    getPanel: (): Panel => {
+      if (drawer.current === "city" && curCity >= 0) return { kind: "city", muni: curCity };
+      if (drawer.current === "muni" && curMuni.m >= 0) return { kind: "muni", muni: curMuni.m, hex: curMuni.hex };
+      if (drawer.current === "wonders" && wonders.selected) return { kind: "wonder", qid: wonders.selected.qid };
+      return null;
+    },
+    setPanel: (p) => {
+      quickCard.hide();
+      if (!p) { if (["city", "muni", "wonders"].includes(drawer.current)) drawer.close(); return; }
+      if (p.kind === "city") showCity(p.muni, false);
+      else if (p.kind === "muni") showMuni(p.muni, p.hex);
+      else openWondersUI(wonders.all().find((x) => x.qid === p.qid));
+    },
+    openWonder: (w) => openWondersUI(w),
+    selectionHex: () => {
+      const tg = quickCard.target;
+      if (tg) return tg.kind === "city" ? cityHex(tg.muni) : tg.hex;
+      if (overlay.cities.selectedMuni >= 0) return cityHex(overlay.cities.selectedMuni);
+      return overlay.selectedHex;
+    },
+    panToHex: (hex) => { const v = viewFor(hex, cam.zoom); camCtl.panTo(v.x, v.y); },
+    stepPanel: (dir) => {
+      if (drawer.current === "city" && curCity >= 0) { stepInfo(cityOrder, curCity, (m) => showCity(m)).go(dir); return true; }
+      if (drawer.current === "muni" && curMuni.m >= 0) { stepInfo(muniOrder, curMuni.m, stepMuni).go(dir); return true; }
+      return false;
+    },
+    touch: () => { touched = true; },
+    redraw,
+  });
+  if (nav.restoreInitial()) touched = true;
   (window as unknown as Record<string, unknown>).__cam = cam;
   (window as unknown as Record<string, unknown>).__camCtl = camCtl;
   (window as unknown as Record<string, unknown>).__world = world;
@@ -526,7 +601,14 @@ function mountLangSwitch(): void {
     const b = document.createElement("button");
     b.textContent = l.toUpperCase();
     b.className = l === LANG ? "on" : "";
-    b.addEventListener("click", () => { if (l !== LANG) setLang(l); });
+    b.addEventListener("click", () => {
+      if (l === LANG) return;
+      const u = new URL(location.href);
+      u.searchParams.delete("lang");
+      const same = u.href === location.href;
+      setLang(l);
+      if (same && location.hash) location.reload(); // a same-URL assignment with a #hash would not reload
+    });
     box.append(b);
   }
   bar.append(box);
