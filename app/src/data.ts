@@ -115,7 +115,7 @@ export interface World {
   index: Map<number, number>; // row*100000+col -> hex index
 }
 
-async function getJSON<T>(name: string): Promise<T> {
+export async function getJSON<T>(name: string): Promise<T> {
   const r = await fetch(`${import.meta.env.BASE_URL}data/${name}`);
   if (!r.ok) throw new Error(`failed to load ${name}: ${r.status}`);
   return r.json() as Promise<T>;

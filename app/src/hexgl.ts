@@ -278,22 +278,42 @@ function compile(gl: WebGL2RenderingContext, type: number, src: string): WebGLSh
 
 export class HexRenderer {
   private gl: WebGL2RenderingContext;
-  private prog: WebGLProgram;
-  private vao: WebGLVertexArrayObject;
+  private prog!: WebGLProgram;
+  private vao!: WebGLVertexArrayObject;
   private count: number;
   private u: Record<string, WebGLUniformLocation | null> = {};
   private lensBuf!: WebGLBuffer;
   private lensOn = false;
+  /** last lens upload, kept so it can be re-sent after a lost GPU context is restored */
+  private lensColors: Float32Array | null = null;
+  private lost = false;
 
   private canvas: HTMLCanvasElement;
   private world: World;
 
-  constructor(canvas: HTMLCanvasElement, world: World) {
+  constructor(canvas: HTMLCanvasElement, world: World, onRestored: () => void = () => {}) {
     this.canvas = canvas;
     this.world = world;
+    this.count = world.hex.count;
     const gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
     if (!gl) throw new Error("WebGL2 is not available in this browser");
     this.gl = gl;
+    this.init();
+    // Mobile browsers drop GPU contexts when a tab is backgrounded or memory runs low. Without
+    // preventDefault() the context never comes back and the map stays black.
+    canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.lost = true; });
+    canvas.addEventListener("webglcontextrestored", () => {
+      this.lost = false;
+      this.u = {};
+      this.init();
+      if (this.lensColors) this.setLens(this.lensColors);
+      onRestored();
+    });
+  }
+
+  /** Compile the program and upload every buffer (again after a context restore). */
+  private init(): void {
+    const gl = this.gl, world = this.world;
     const prog = gl.createProgram()!;
     gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VS));
     gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FS));
@@ -303,7 +323,6 @@ export class HexRenderer {
     for (const n of ["uCam", "uZoom", "uView", "uSize", "uDetail", "uHexPx", "uLensOn"]) this.u[n] = gl.getUniformLocation(prog, n);
 
     const h = world.hex;
-    this.count = h.count;
     // unit hexagon as a triangle fan expanded to 6 triangles (18 vertices)
     const corners: number[] = [];
     for (let k = 0; k < 6; k++) {
@@ -316,7 +335,7 @@ export class HexRenderer {
     for (let i = 0; i < h.count; i++) {
       centers[2 * i] = world.cx[i];
       centers[2 * i + 1] = world.cy[i];
-      terrain.set([h.base[i], h.relief[i], h.forest[i], h.lcBuilt[i]], 4 * i);
+      terrain[4 * i] = h.base[i]; terrain[4 * i + 1] = h.relief[i]; terrain[4 * i + 2] = h.forest[i]; terrain[4 * i + 3] = h.lcBuilt[i];
       extra[2 * i] = h.elev[i];
       extra[2 * i + 1] = ((h.row[i] * 7919 + h.col[i] * 104729) % 1000) / 1000;
     }
@@ -349,7 +368,8 @@ export class HexRenderer {
   /** Upload lens colours (rgba per hex) or turn the lens off with null. */
   setLens(colors: Float32Array | null): void {
     this.lensOn = colors !== null;
-    if (!colors) return;
+    this.lensColors = colors;
+    if (!colors || this.lost) return;
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.lensBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, colors);
@@ -357,6 +377,7 @@ export class HexRenderer {
 
   draw(cam: Camera, dpr: number): void {
     const gl = this.gl;
+    if (this.lost) return;
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0.09, 0.13, 0.17, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);

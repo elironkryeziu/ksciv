@@ -1,6 +1,6 @@
 import "./style.css";
 import { Camera } from "./camera";
-import { fmtEur, fmtPop, hexAt, loadWorld, type World } from "./data";
+import { fmtEur, fmtPop, getJSON, hexAt, loadWorld, type World } from "./data";
 import { HexRenderer } from "./hexgl";
 import { Overlay } from "./overlay";
 import { fmtValue, localizeLenses, type Lens } from "./lenses";
@@ -28,23 +28,38 @@ async function main(): Promise<void> {
   const tip = document.querySelector<HTMLDivElement>("#tip")!;
   const status = document.querySelector<HTMLDivElement>("#status")!;
 
-  let world: World;
+  // every file is requested at once; nothing waits for another download
+  let world: World, lensFile: Lens[], wonderFile: ConstructorParameters<typeof WonderLayer>[1];
+  let advisors: Advisor[], cityData: CityViewData, sources: SourcesFile;
   try {
-    world = await loadWorld();
+    [world, lensFile, wonderFile, advisors, cityData, sources] = await Promise.all([
+      loadWorld(),
+      getJSON<Lens[]>("lenses.json"),
+      getJSON<ConstructorParameters<typeof WonderLayer>[1]>("wonders.json"),
+      getJSON<Advisor[]>("advisors.json"),
+      getJSON<CityViewData>("cityview.json"),
+      getJSON<SourcesFile>("sources.json"),
+    ]);
   } catch (e) {
     status.textContent = t('Could not load map data ({e}). Run "make data" first.', { e: (e as Error).message });
     return;
   }
-  status.remove();
 
   const cam = new Camera();
-  const hexR = new HexRenderer(glCanvas, world);
+  let hexR: HexRenderer;
+  try {
+    hexR = new HexRenderer(glCanvas, world, () => redraw());
+  } catch (e) {
+    status.textContent = (e as Error).message;
+    return;
+  }
+  status.remove();
   const overlay = new Overlay(ovCanvas, world);
-  const lenses = localizeLenses(await (await fetch(`${import.meta.env.BASE_URL}data/lenses.json`)).json() as Lens[]);
+  const lenses = localizeLenses(lensFile);
   const { state: lensState, select: selectLens, custom: customLens } = mountLensUI(world, lenses, (colors, st) => {
     hexR.setLens(colors);
     overlay.muniLens = st.lens?.level === "muni";
-    dirty = true;
+    redraw();
   });
   let dpr = 1;
   let glDpr = 1;
@@ -60,9 +75,16 @@ async function main(): Promise<void> {
   const moving = () => {
     movingUntil = performance.now() + 200;
     if (glDpr !== Math.min(GL_DPR_MOVING, glDprHigh)) { glDpr = Math.min(GL_DPR_MOVING, glDprHigh); sizeGL(); }
+    redraw();
   };
   let hover = -1;
-  let dirty = true;
+  // Rendering is on demand: redraw() schedules one frame; nothing runs while the map is idle.
+  let framePending = false;
+  const redraw = () => {
+    if (framePending) return;
+    framePending = true;
+    requestAnimationFrame(frame);
+  };
 
   const resize = () => {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -75,7 +97,7 @@ async function main(): Promise<void> {
     sizeGL();
     ovCanvas.width = Math.round(cam.width * dpr);
     ovCanvas.height = Math.round(cam.height * dpr);
-    dirty = true;
+    redraw();
   };
   resize();
   let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
@@ -99,9 +121,8 @@ async function main(): Promise<void> {
 
   // ---- drawer, wonders, camera animation ----
   const drawer = new Drawer();
-  const wonders = new WonderLayer(world, await (await fetch(`${import.meta.env.BASE_URL}data/wonders.json`)).json());
+  const wonders = new WonderLayer(world, wonderFile);
   overlay.wonders = wonders;
-  const redraw = () => { dirty = true; };
   setIconLoadHandler(redraw);
   let anim = 0;
   const flyTo = (hex: number, zoom = 0.05) => {
@@ -124,60 +145,60 @@ async function main(): Promise<void> {
       cam.x = from.x + (to.x - from.x) * e;
       cam.y = from.y + (to.y - from.y) * e;
       moving();
-      dirty = true;
+      redraw();
       if (k < 1) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
   };
   const showWonders = () => drawer.current === "wonders" ? drawer.close() : openWonders(drawer, world, wonders, flyTo, redraw);
   topbarButton("wonders", t("Wonders"), "W", showWonders);
-  const advisors = await (await fetch(`${import.meta.env.BASE_URL}data/advisors.json`)).json() as Advisor[];
   const showAdvisors = () => drawer.current === "advisors" ? drawer.close()
     : openAdvisors(drawer, advisors, (lens, hex) => {
       if (lens) selectLens(lens);
       if (hex !== null) flyTo(hex, 0.03);
     });
   topbarButton("advisors", t("Advisors"), "A", showAdvisors);
-  const cityData = await (await fetch(`${import.meta.env.BASE_URL}data/cityview.json`)).json() as CityViewData;
   overlay.cities.yields = cityData.munis.map((y) => ({ food: y.food.value, production: y.production.value,
     gold: y.gold.value, science: y.science.value, culture: y.culture.value }));
+  // Panels: open first (Drawer.open runs the previous panel's onClose), then set the map state.
   const showMuni = (muni: number, hex: number) => {
+    openMuniView(drawer, world, cityData, lenses, muni, hex, { openCity: (m) => showCity(m) });
     overlay.cities.selectedMuni = -1;
     overlay.highlightMuni = muni;
     overlay.selectedHex = hex;
-    drawer.onClose = () => { overlay.highlightMuni = -1; overlay.selectedHex = -1; dirty = true; };
-    openMuniView(drawer, world, cityData, lenses, muni, hex, { openCity: (m) => showCity(m) });
-    dirty = true;
+    drawer.onClose = () => { overlay.highlightMuni = -1; overlay.selectedHex = -1; redraw(); };
+    redraw();
   };
   const showCity = (muni: number, fly = true) => {
+    openCityView(drawer, world, cityData, muni);
     overlay.cities.selectedMuni = muni;
     overlay.highlightMuni = -1;
     overlay.selectedHex = -1;
-    drawer.onClose = () => { overlay.cities.selectedMuni = -1; dirty = true; };
-    openCityView(drawer, world, cityData, muni);
-    if (fly) flyTo(world.cities.find((c) => c.muni === muni)!.hex, Math.max(cam.zoom, 0.03));
-    dirty = true;
+    drawer.onClose = () => { overlay.cities.selectedMuni = -1; redraw(); };
+    const city = world.cities.find((c) => c.muni === muni);
+    if (fly && city) flyTo(city.hex, Math.max(cam.zoom, 0.03));
+    redraw();
   };
 
   // debug switches for performance probes (window.__dbg)
   const dbg = { skipGL: false, skipOverlay: false };
   (window as unknown as Record<string, unknown>).__dbg = dbg;
 
-  // ---- frame loop: render only when something changed ----
+  // ---- frame: drawn only when redraw() asked for one ----
   const frameTimes: number[] = [];
-  const frame = () => {
-    if (glDpr !== glDprHigh && performance.now() > movingUntil) { glDpr = glDprHigh; sizeGL(); dirty = true; }
-    if (dirty) {
-      const t0 = performance.now();
-      if (!dbg.skipGL) hexR.draw(cam, glDpr);
-      if (!dbg.skipOverlay) overlay.draw(cam, dpr, hover);
-      frameTimes.push(performance.now() - t0);
-      if (frameTimes.length > 600) frameTimes.shift();
-      dirty = false;
+  function frame(): void {
+    framePending = false;
+    const t0 = performance.now();
+    if (glDpr !== glDprHigh) {
+      if (t0 > movingUntil) { glDpr = glDprHigh; sizeGL(); }
+      else redraw(); // keep ticking until the map has settled, then re-render sharp
     }
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
+    if (!dbg.skipGL) hexR.draw(cam, glDpr);
+    if (!dbg.skipOverlay) overlay.draw(cam, dpr, hover);
+    frameTimes.push(performance.now() - t0);
+    if (frameTimes.length > 600) frameTimes.shift();
+  }
+  redraw();
 
   // ---- input: drag to pan, wheel/pinch to zoom ----
   const pointers = new Map<number, { x: number; y: number }>();
@@ -209,26 +230,26 @@ async function main(): Promise<void> {
         if (pointers.size === 1) cam.panPixels(e.clientX - prev.x, e.clientY - prev.y);
         prev.x = e.clientX; prev.y = e.clientY;
       }
-      dirty = true;
+      redraw();
       tip.hidden = true;
       return;
     }
     const [wx, wy] = cam.toWorld(e.clientX, e.clientY);
     const mw = motorwayAt(e.clientX, e.clientY);
-    if (mw !== overlay.hoverMotorway) { overlay.hoverMotorway = mw; dirty = true; }
+    if (mw !== overlay.hoverMotorway) { overlay.hoverMotorway = mw; redraw(); }
     if (mw >= 0) {
-      if (overlay.hoverLink !== -1) { overlay.hoverLink = -1; dirty = true; }
+      if (overlay.hoverLink !== -1) { overlay.hoverLink = -1; redraw(); }
       showMotorwayTip(mw, e.clientX, e.clientY);
       return;
     }
     const link = linkAt(e.clientX, e.clientY);
-    if (link !== overlay.hoverLink) { overlay.hoverLink = link; dirty = true; }
+    if (link !== overlay.hoverLink) { overlay.hoverLink = link; redraw(); }
     if (link >= 0) { showLinkTip(link, e.clientX, e.clientY); return; }
     const h = hexAt(world, wx, wy);
     if (h !== hover) {
       hover = h;
       overlay.cities.hoverMuni = h >= 0 ? world.hex.muni[h] : -1;
-      dirty = true;
+      redraw();
     }
     showTip(h, e.clientX, e.clientY);
   });
@@ -246,21 +267,22 @@ async function main(): Promise<void> {
   ovCanvas.addEventListener("pointerleave", () => {
     overlay.hoverLink = -1;
     overlay.hoverMotorway = -1;
-    hover = -1; overlay.cities.hoverMuni = -1; tip.hidden = true; dirty = true;
+    hover = -1; overlay.cities.hoverMuni = -1; tip.hidden = true; redraw();
   });
   ovCanvas.addEventListener("wheel", (e) => {
     e.preventDefault();
     moving();
-    cam.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015));
-    dirty = true;
+    // deltaMode 1 = lines (Firefox with a mouse wheel), 2 = pages; normalise to pixels
+    const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? cam.height : 1);
+    cam.zoomAt(e.clientX, e.clientY, Math.exp(-Math.max(-300, Math.min(300, dy)) * 0.0015));
+    redraw();
   }, { passive: false });
 
   function onClick(sx: number, sy: number): void {
     tip.hidden = true;
     const won = wonders.at(cam, sx, sy);
     if (won) {
-      wonders.selected = won;
-      openWonders(drawer, world, wonders, flyTo, redraw);
+      openWonders(drawer, world, wonders, flyTo, redraw, won);
       return;
     }
     // city tile or banner -> City View; anywhere else on the map -> Municipality View
@@ -393,7 +415,7 @@ async function main(): Promise<void> {
         moving();
         cam.panPixels(Math.cos(t / 300) * 12, Math.sin(t / 400) * 9);
         cam.zoomAt(cam.width / 2, cam.height / 2, 1 + Math.sin(t / 500) * 0.01);
-        dirty = true;
+        redraw();
         if (t - start < ms) requestAnimationFrame(step); else done();
       };
       requestAnimationFrame(step);
@@ -411,12 +433,11 @@ async function main(): Promise<void> {
   };
   const columns = buildColumns(world, cityData, lenses);
   const showExplorer = () => drawer.current === "explorer" ? drawer.close() : openExplorer(drawer, world, columns, {
-    highlight: (m) => { overlay.highlightMuni = m; dirty = true; },
+    highlight: (m) => { overlay.highlightMuni = m; redraw(); },
     open: (m) => showCity(m),
     paint: (l) => customLens(l!),
   });
   topbarButton("explorer", t("Explorer"), "E", showExplorer);
-  const sources = await (await fetch(`${import.meta.env.BASE_URL}data/sources.json`)).json() as SourcesFile;
   const almanac = new Almanac(world, cityData, lenses, sources, {
     openCity: (m) => showCity(m),
     showLens: (id) => selectLens(id),
@@ -439,7 +460,7 @@ async function main(): Promise<void> {
     if (id === "help") showHelp("sources");
     if (id === "almanac") showHelp(arg === undefined ? "about" : ["about", "yields", "munis", "terrain", "lenses", "resources", "sources"][arg]);
   };
-  (window as unknown as Record<string, unknown>).__redraw = () => { dirty = true; };
+  (window as unknown as Record<string, unknown>).__redraw = () => { redraw(); };
 }
 
 /** EN / SQ switch in the top bar. */

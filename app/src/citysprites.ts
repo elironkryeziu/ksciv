@@ -247,16 +247,29 @@ export function drawVillage(size: number, seed: number, density: number): HTMLCa
 }
 
 /** Sprite cache keyed by id and power-of-two size bucket. */
+/** Sprites keyed by id and power-of-two size, least recently used evicted past a pixel budget
+ * (a 1024 px sprite is 4 MB, and every city has one per zoom bucket, which adds up on phones). */
 export class SpriteCache {
   private m = new Map<string, HTMLCanvasElement>();
+  private pixels = 0;
+  private budgetPx = 24 * 1024 * 1024; // ~96 MB of RGBA
   get(id: string, px: number, make: (size: number) => HTMLCanvasElement): HTMLCanvasElement {
     const bucket = Math.min(1024, 2 ** Math.ceil(Math.log2(Math.max(32, px))));
     const key = `${id}@${bucket}`;
     let c = this.m.get(key);
-    if (!c) {
+    if (c) {
+      this.m.delete(key); // re-insert: Map order is the LRU order
+    } else {
       c = make(bucket);
-      this.m.set(key, c);
+      this.pixels += c.width * c.height;
+      for (const [k, old] of this.m) {
+        if (this.pixels <= this.budgetPx) break;
+        this.pixels -= old.width * old.height;
+        old.width = old.height = 0; // release the backing store now rather than at GC
+        this.m.delete(k);
+      }
     }
+    this.m.set(key, c);
     return c;
   }
 }

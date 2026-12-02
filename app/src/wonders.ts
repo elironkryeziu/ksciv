@@ -31,6 +31,8 @@ export class WonderLayer {
   selected: Wonder | null = null;
   private w: World;
   private list: Wonder[];
+  /** position of each cultural wonder among the cultural wonders on its hex (they fan out) */
+  private fan = new Map<Wonder, number>();
   readonly rule: string;
   readonly ruleSq: string;
 
@@ -39,6 +41,13 @@ export class WonderLayer {
     this.w = w;
     this.list = data.wonders;
     this.rule = data.rule;
+    const perHex = new Map<number, number>();
+    for (const won of this.list) {
+      if (won.kind !== "cultural") continue;
+      const k = perHex.get(won.hex) ?? 0;
+      this.fan.set(won, k);
+      perHex.set(won.hex, k + 1);
+    }
   }
 
   all(): Wonder[] { return this.list; }
@@ -117,8 +126,7 @@ export class WonderLayer {
     if (won.kind === "natural") return [x, y];
     const hexCss = w.hex.hexWidth * cam.zoom;
     // several cultural wonders on one hex fan out along its lower edge
-    const same = this.list.filter((o) => o.kind === "cultural" && o.hex === won.hex);
-    const k = same.indexOf(won);
+    const k = this.fan.get(won) ?? 0;
     const spread = Math.min(hexCss * 0.16, 22);
     return [x + hexCss * 0.28 - k * spread, y + hexCss * 0.3 + (k % 2) * spread * 0.4];
   }
@@ -159,7 +167,7 @@ export function wonderCard(w: World, won: Wonder): string {
     </div>`;
 }
 
-export function openWonders(drawer: Drawer, w: World, layer: WonderLayer, flyTo: (hex: number, zoom?: number) => void, redraw: () => void): void {
+export function openWonders(drawer: Drawer, w: World, layer: WonderLayer, flyTo: (hex: number, zoom?: number) => void, redraw: () => void, initial?: Wonder): void {
   const section = (kind: "natural" | "cultural", title: string) => {
     const items = layer.all().filter((x) => x.kind === kind);
     return `<h3>${title} <small>${items.length}</small></h3>` + items.map((x) =>
@@ -183,5 +191,5 @@ export function openWonders(drawer: Drawer, w: World, layer: WonderLayer, flyTo:
     redraw();
   };
   drawer.onClose = () => { layer.selected = null; redraw(); };
-  if (layer.selected) select(layer.selected);
+  if (initial) select(initial);
 }

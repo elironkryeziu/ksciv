@@ -98,8 +98,7 @@ export function openExplorer(
     </div>
     <div class="ex-plot"></div><div class="ex-meta"></div><div class="ex-table"></div>`);
   drawer.el.classList.add("wide");
-  const prevClose = drawer.onClose;
-  drawer.onClose = () => { drawer.el.classList.remove("wide"); hooks.highlight(-1); prevClose?.(); };
+  drawer.onClose = () => { drawer.el.classList.remove("wide"); hooks.highlight(-1); };
 
   const col = (id: string) => cols.find((c) => c.id === id)!;
   const render = () => {
