@@ -34,6 +34,22 @@ export class Overlay {
   highlightMuni = -1;
   selectedHex = -1;
   private muniPaths: Path2D[];
+  /** Civ-style focus: everything outside this municipality is dimmed (-1 = off); fades in over ~150 ms */
+  private focusMuni = -1;
+  private focusT0 = 0;
+  private focusPath: Path2D | null = null;
+  /** true while the dim is still fading in: the caller should schedule another frame */
+  animating = false;
+  setFocus(muni: number): void {
+    if (muni === this.focusMuni) return;
+    this.focusMuni = muni;
+    this.focusT0 = performance.now();
+    if (muni < 0) { this.focusPath = null; return; }
+    const p = new Path2D();
+    p.rect(-2e6, -2e6, 4e6, 4e6);
+    p.addPath(this.muniPaths[muni]);
+    this.focusPath = p;
+  }
   wonders: WonderLayer | null = null;
   /** Strategic View: simple city discs instead of sprites, inked municipality borders */
   strategic = false;
@@ -207,6 +223,13 @@ export class Overlay {
     ctx.lineWidth = 2.2 * dpr * px;
     ctx.stroke(this.country);
 
+    this.animating = false;
+    if (this.focusPath) {
+      const k = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : Math.min(1, (performance.now() - this.focusT0) / 150);
+      if (k < 1) this.animating = true;
+      ctx.fillStyle = `rgba(6,9,14,${(0.3 * k).toFixed(3)})`;
+      ctx.fill(this.focusPath, "evenodd");
+    }
     if (this.highlightMuni >= 0) {
       ctx.fillStyle = "rgba(255,236,170,0.16)";
       ctx.fill(this.muniPaths[this.highlightMuni], "evenodd");

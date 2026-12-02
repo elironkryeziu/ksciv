@@ -5,6 +5,7 @@ import { nf, t } from "./i18n";
 import { icon, type IconName } from "./icons";
 import { fmtValue, gradientCss, lensColors, PALETTES, type Lens, type LensScale } from "./lenses";
 import { announceSheet, isMobile, onOtherSheet } from "./ui";
+import { fullSheetPx, sheetDrag } from "./gestures";
 
 export interface LensState {
   lens: Lens | null;
@@ -27,7 +28,7 @@ export function mountLensUI(
   const state: LensState = { lens: null, values: null, scale: null };
   const panel = document.createElement("nav");
   panel.className = "lens-panel"; // phones: bottom sheet
-  panel.innerHTML = `<div class="panel-title">${t("Lenses")}</div>`;
+  panel.innerHTML = `<div class="sheet-grab" title="${t("Drag to resize")}"></div><div class="panel-title">${t("Lenses")}</div>`;
   document.body.append(panel);
 
   // Phones: the panel is a bottom sheet opened from a "Lenses" button in the bottom nav.
@@ -40,6 +41,12 @@ export function mountLensUI(
     if (open) announceSheet("lenses");
   };
   toggle.addEventListener("click", () => setOpen(!panel.classList.contains("open")));
+  const lensSnap = (i: number) => { panel.classList.toggle("snap-peek", i === 0); panel.classList.toggle("snap-full", i === 2); if (i === 2) fullSheetPx(); };
+  sheetDrag(panel, panel.querySelector<HTMLElement>(".sheet-grab")!, {
+    snaps: () => [window.innerHeight * 0.28, window.innerHeight * 0.6, fullSheetPx()],
+    enabled: isMobile, onSnap: lensSnap, close: () => { setOpen(false); lensSnap(1); },
+    tap: () => lensSnap(panel.classList.contains("snap-full") ? 1 : 2),
+  });
   onOtherSheet("lenses", () => setOpen(false));
   document.querySelector(".topbar-actions")?.prepend(toggle);
 

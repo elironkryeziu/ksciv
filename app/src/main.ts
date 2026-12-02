@@ -21,7 +21,9 @@ import { openMuniView } from "./munview";
 import { mountMinimap } from "./minimap";
 import { mountZoomControl } from "./zoomctl";
 import { mountQuickCard } from "./quickcard";
+import { createPressRing } from "./gestures";
 import { mountNav, type Nav, type Panel, type StepInfo } from "./nav";
+import { mountHud, type Hud } from "./hud";
 
 const BASE_LABEL = ["Grassland", "Plains (cropland)", "Marsh", "Rocky", "Lake"].map((s) => t(s));
 const RELIEF_LABEL = ["", "Hills", "Mountains"].map((s) => (s ? t(s) : s));
@@ -66,6 +68,7 @@ async function main(): Promise<void> {
     hexR.setLens(colors);
     minimap?.setLens(colors);
     overlay.muniLens = st.lens?.level === "muni";
+    window.dispatchEvent(new Event("tip-refresh")); // an open tooltip shows the lens value
     nav?.dirty();
     redraw();
   });
@@ -143,20 +146,42 @@ async function main(): Promise<void> {
   const wonders = new WonderLayer(world, wonderFile);
   overlay.wonders = wonders;
   setIconLoadHandler(redraw);
-  /** Camera centre that puts `hex` clear of the drawer. */
-  const viewFor = (hex: number, zoom: number) => {
-    // keep the target left of the drawer (420 px wide); on phones, above the bottom sheet (~55% of the height)
-    let to = { x: world.cx[hex] + 210 / zoom, y: world.cy[hex] };
-    if (isMobile()) {
-      const ins = insets();
-      const sy = (ins.top + cam.height * 0.5 - ins.bottom) / 2; // middle of the strip between top bar and sheet (50dvh)
-      to = { x: world.cx[hex], y: world.cy[hex] + (sy - cam.height / 2) / zoom };
+  /** Part of the screen not covered by the top bar, lens rail, bottom nav or the (measured) open drawer / sheet, in CSS px. */
+  const freeArea = () => {
+    const ins = insets();
+    const r = { l: ins.left, t: ins.top, r: cam.width, b: cam.height - ins.bottom };
+    if (!drawer.el.hidden) {
+      const d = drawer.el.getBoundingClientRect();
+      if (isMobile()) r.b = Math.min(r.b, d.top); else r.r = Math.min(r.r, d.left - 8);
     }
-    return to;
+    return r;
   };
-  const flyTo = (hex: number, zoom = 0.05) => {
-    const to = viewFor(hex, zoom);
+  /** Camera centre that puts `hex` in the middle of the area the drawer leaves free (an open drawer is measured;
+   *  with `assume` and none open, the default 420 px drawer / 50dvh sheet is assumed because one is about to open). */
+  const viewFor = (hex: number, zoom: number, assume = true) => {
+    const ins = insets();
+    const a = freeArea();
+    if (drawer.el.hidden && assume) {
+      if (isMobile()) a.b = cam.height - ins.bottom - cam.height * 0.5; else a.r = cam.width - 430;
+    }
+    const sx = isMobile() ? cam.width / 2 : (a.l + a.r) / 2;
+    const sy = isMobile() ? (a.t + a.b) / 2 : cam.height / 2;
+    return { x: world.cx[hex] - (sx - cam.width / 2) / zoom, y: world.cy[hex] + (sy - cam.height / 2) / zoom };
+  };
+  const flyTo = (hex: number, zoom = 0.05, assume = true) => {
+    const to = viewFor(hex, zoom, assume);
     camCtl.flyTo(to.x, to.y, zoom);
+  };
+  /** The drawer just opened from a map selection (no flight): ease the camera only if it would cover `hex`. */
+  const frameHex = (hex: number) => {
+    if (hex < 0 || drawer.el.hidden || camCtl.busy) return; // a flight in progress already frames it
+    const a = freeArea();
+    const [sx, sy] = cam.toScreen(world.cx[hex], world.cy[hex]);
+    const rad = world.hex.hexWidth * cam.zoom / 2 + 10;
+    let dx = 0, dy = 0;
+    if (isMobile()) { if (sy + rad > a.b) dy = (a.t + a.b) / 2 - sy; }
+    else if (sx + rad > a.r) dx = (a.l + a.r) / 2 - sx;
+    if (dx || dy) camCtl.panTo(cam.x - dx / cam.zoom, cam.y + dy / cam.zoom);
   };
   const openWondersUI = (won?: Parameters<typeof openWonders>[5]) => {
     openWonders(drawer, world, wonders, flyTo, redraw, won);
@@ -195,25 +220,29 @@ async function main(): Promise<void> {
     showMuni(m, hx);
     if (hx >= 0) flyTo(hx, Math.max(cam.zoom, 0.03));
   };
-  const showMuni = (muni: number, hex: number) => {
+  const showMuni = (muni: number, hex: number, frame = true) => {
     openMuniView(drawer, world, cityData, lenses, muni, hex, { openCity: (m) => showCity(m), step: stepInfo(muniOrder, muni, stepMuni) });
     curMuni = { m: muni, hex };
     overlay.cities.selectedMuni = -1;
     overlay.highlightMuni = muni;
     overlay.selectedHex = hex;
-    drawer.onClose = () => { overlay.highlightMuni = -1; overlay.selectedHex = -1; redraw(); };
+    overlay.setFocus(muni); // Civ-style: dim everything but this municipality
+    drawer.onClose = () => { overlay.highlightMuni = -1; overlay.selectedHex = -1; overlay.setFocus(-1); redraw(); };
+    if (frame) frameHex(hex);
     redraw();
     nav?.panelChanged();
   };
-  const showCity = (muni: number, fly = true) => {
+  const showCity = (muni: number, fly = true, frame = true) => {
     openCityView(drawer, world, cityData, muni, stepInfo(cityOrder, muni, (m) => showCity(m)));
     curCity = muni;
     overlay.cities.selectedMuni = muni;
     overlay.highlightMuni = -1;
     overlay.selectedHex = -1;
-    drawer.onClose = () => { overlay.cities.selectedMuni = -1; redraw(); };
+    overlay.setFocus(muni);
+    drawer.onClose = () => { overlay.cities.selectedMuni = -1; overlay.setFocus(-1); redraw(); };
     const city = world.cities.find((c) => c.muni === muni);
     if (fly && city) flyTo(city.hex, Math.max(cam.zoom, 0.03));
+    else if (city && frame) frameHex(city.hex);
     redraw();
     nav?.panelChanged();
   };
@@ -247,6 +276,7 @@ async function main(): Promise<void> {
     }
     if (!dbg.skipGL) hexR.draw(cam, glDpr);
     if (!dbg.skipOverlay) overlay.draw(cam, dpr, hover);
+    if (overlay.animating) redraw(); // the focus dim is fading in (ends after ~150 ms)
     camCtl.emit();
     frameTimes.push(performance.now() - t0);
     if (frameTimes.length > 600) frameTimes.shift();
@@ -262,11 +292,25 @@ async function main(): Promise<void> {
   };
   let lastPtr: { x: number; y: number } | null = null; // last mouse position over the canvas
   let tipTimer = 0;
-  const hideTip = () => { clearTimeout(tipTimer); tipTimer = 0; tip.hidden = true; };
+  // Hex tooltip: anchored beside the hovered hex (moves only when the hex changes). Short by default; the full table
+  // shows while Alt is held, or after the pointer has rested on the same hex for ~1.2 s.
+  let tipHex = -1;
+  let tipSteady = false;
+  let tipAlt = false;
+  let tipSide: "right" | "left" = "right";
+  let steadyTimer = 0;
+  let hud: Hud | null = null;
+  const hideTip = () => {
+    clearTimeout(tipTimer); tipTimer = 0;
+    clearTimeout(steadyTimer); steadyTimer = 0;
+    tipHex = -1; tipSteady = false;
+    tip.hidden = true;
+  };
   /** Drop hover state and tooltip (the map moved under the pointer). */
   const clearHover = () => {
     const dirty = hover !== -1 || overlay.hoverLink !== -1 || overlay.hoverMotorway !== -1 || overlay.cities.hoverMuni !== -1;
     hover = -1; overlay.hoverLink = -1; overlay.hoverMotorway = -1; overlay.cities.hoverMuni = -1;
+    hud?.setHover(-1);
     hideTip();
     if (dirty) redraw();
   };
@@ -288,18 +332,32 @@ async function main(): Promise<void> {
     if (h !== hover) {
       hover = h;
       overlay.cities.hoverMuni = h >= 0 ? world.hex.muni[h] : -1;
+      hud?.setHover(h);
       redraw();
     }
-    if (h < 0 || !tip.hidden) { clearTimeout(tipTimer); tipTimer = 0; showTip(h, sx, sy); return; }
+    if (h < 0) { hideTip(); return; }
+    if (!tip.hidden && tipHex === h) return; // anchored: the tooltip stays put until the hovered hex changes
+    if (!tip.hidden) { clearTimeout(tipTimer); tipTimer = 0; showTip(h); return; }
     // short delay when landing on a hex from no tooltip; keep the pending timer while the pointer drifts within it
     if (!tipTimer || pendingHex !== h) {
       clearTimeout(tipTimer);
       pendingHex = h;
-      tipTimer = window.setTimeout(() => { tipTimer = 0; if (lastPtr && !camCtl.busy) showTip(h, lastPtr.x, lastPtr.y); }, 200);
+      tipTimer = window.setTimeout(() => { tipTimer = 0; if (lastPtr && !camCtl.busy) showTip(h); }, 200);
     }
   }
   let pendingHex = -1;
+  // touch gestures: long-press selects, two-finger tap zooms out, double-tap-and-drag zooms with one finger
+  const LONG_MS = 450, RING_DELAY = 120;
+  const pressRing = createPressRing(RING_DELAY, LONG_MS - RING_DELAY);
+  let longTimer = 0, longFired = false, multi = false;
+  let twoTap: { t: number; pts: Map<number, { x: number; y: number }>; d: number } | null = null;
+  let lastTap: { t: number; x: number; y: number } | null = null;
+  let dtz: { x: number; y: number; lastY: number; active: boolean } | null = null;
+  const cancelLong = () => { clearTimeout(longTimer); longTimer = 0; pressRing.hide(); };
+  ovCanvas.addEventListener("contextmenu", (e) => { if (touched) e.preventDefault(); });
   ovCanvas.addEventListener("pointerdown", (e) => {
+    const touch = e.pointerType !== "mouse";
+    if (pointers.size === 0) { longFired = false; multi = false; dtz = null; twoTap = null; }
     downAt = { x: e.clientX, y: e.clientY };
     touched = true;
     camCtl.beginDrag(); // cancels animations and inertia
@@ -307,10 +365,54 @@ async function main(): Promise<void> {
     ovCanvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     ovCanvas.classList.add("dragging");
+    if (pointers.size === 1 && touch) {
+      if (lastTap && e.timeStamp - lastTap.t < 300 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) {
+        dtz = { x: e.clientX, y: e.clientY, lastY: e.clientY, active: false }; // maybe double-tap-drag
+      } else {
+        const x = e.clientX, y = e.clientY;
+        longTimer = window.setTimeout(() => {
+          longTimer = 0;
+          longFired = true;
+          pressRing.fire();
+          navigator.vibrate?.(10);
+          onClick(x, y, true);
+        }, LONG_MS);
+        pressRing.show(x, y);
+      }
+      lastTap = null;
+    } else if (pointers.size === 2) {
+      cancelLong();
+      multi = true;
+      dtz = null;
+      twoTap = { t: e.timeStamp, pts: new Map([...pointers].map(([k, v]) => [k, { ...v }])), d: pinch().d };
+    } else if (pointers.size > 2) {
+      multi = true; twoTap = null; cancelLong();
+    }
   });
   ovCanvas.addEventListener("pointermove", (e) => {
     const prev = pointers.get(e.pointerId);
     if (prev) {
+      if (downAt && longTimer && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 10) cancelLong();
+      if (twoTap) {
+        const p0 = twoTap.pts.get(e.pointerId);
+        if (p0 && Math.hypot(e.clientX - p0.x, e.clientY - p0.y) > 14) twoTap = null;
+      }
+      if (dtz && pointers.size === 1) {
+        if (!dtz.active && downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 8) {
+          if (Math.abs(e.clientY - downAt.y) > Math.abs(e.clientX - downAt.x)) { dtz.active = true; quickCardCancelDouble(); }
+          else dtz = null; // sideways: an ordinary pan after a tap
+        }
+        const z = dtz;
+        if (z?.active) {
+          moving();
+          // drag down = zoom in, up = zoom out, continuously around the second touch point
+          camCtl.pinch(0, 0, z.x, z.y, Math.exp((e.clientY - z.lastY) * 0.008));
+          z.lastY = e.clientY; prev.x = e.clientX; prev.y = e.clientY;
+          redraw(); hideTip();
+          return;
+        }
+        if (z) return; // still within the tap slop: don't pan yet
+      }
       moving();
       if (pointers.size === 2) {
         // two fingers: the midpoint pans and the spread zooms around it (direct, unsmoothed)
@@ -329,13 +431,24 @@ async function main(): Promise<void> {
     lastPtr = { x: e.clientX, y: e.clientY };
     updateHover(e.clientX, e.clientY);
   });
+  const quickCardCancelDouble = () => { lastClick = null; };
   const endPointer = (e: PointerEvent) => {
     const slop = e.pointerType === "touch" ? 10 : 5; // fingers wobble more than a mouse
-    if (e.type === "pointerup" && downAt && pointers.size === 1 && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < slop) {
+    cancelLong();
+    const up = e.type === "pointerup";
+    if (up && twoTap && pointers.size === 2 && e.timeStamp - twoTap.t < 250 && Math.abs(pinch().d - twoTap.d) < 24) {
+      const m = pinch();
+      camCtl.stepLevel(-1, m.x, m.y); // two-finger tap: zoom out one level
+      twoTap = null;
+    }
+    const dragZoomed = !!dtz?.active;
+    if (up && downAt && pointers.size === 1 && !multi && !longFired && !dragZoomed && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < slop) {
+      if (e.pointerType !== "mouse") lastTap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
       onClick(e.clientX, e.clientY);
     }
     downAt = null;
     if (pointers.delete(e.pointerId) && pointers.size === 0) {
+      dtz = null;
       ovCanvas.classList.remove("dragging");
       camCtl.endDrag(); // inertia + ease back inside the bounds
     }
@@ -350,7 +463,7 @@ async function main(): Promise<void> {
   });
   ovCanvas.addEventListener("wheel", (e) => camCtl.wheel(e), { passive: false });
 
-  function onClick(sx: number, sy: number): void {
+  function onClick(sx: number, sy: number, long = false): void {
     hideTip();
     const won = overlay.cities.bannerAt(sx, sy) >= 0 ? null : wonders.at(cam, sx, sy); // banners beat wonder medallions
     if (won) {
@@ -365,8 +478,8 @@ async function main(): Promise<void> {
     if (muni < 0 && h < 0) { quickCard.hide(); lastClick = null; return; }
     const key = muni >= 0 ? `c${muni}` : `h${h}`;
     const now = performance.now();
-    const dbl = lastClick !== null && lastClick.key === key && now - lastClick.t < 350;
-    lastClick = { key, t: now };
+    const dbl = !long && lastClick !== null && lastClick.key === key && now - lastClick.t < 350;
+    lastClick = long ? null : { key, t: now };
     const panelOpen = drawer.current === "city" || drawer.current === "muni";
     if (dbl && quickCard.target) { quickCard.commit(); return; }
     if (panelOpen || (isMobile() && drawer.current)) {
@@ -454,8 +567,47 @@ async function main(): Promise<void> {
     tip.style.top = `${Math.min(sy + 16, window.innerHeight - r.height - 8)}px`;
   }
 
-  function showTip(i: number, sx: number, sy: number): void {
-    if (i < 0) { tip.hidden = true; return; }
+  /** Place the (already filled) hex tooltip beside hex `i`: preferred side first, flipping to stay on screen and clear of
+   *  the lens rail, the open drawer and the bottom-right minimap / zoom control. */
+  function placeTip(i: number): void {
+    tip.style.left = "0px"; tip.style.top = "0px";
+    const r = tip.getBoundingClientRect();
+    const W = r.width, H = r.height;
+    const a = freeArea();
+    const box = { l: a.l + 4, t: a.t + 6, r: Math.min(a.r, window.innerWidth) - 8, b: window.innerHeight - 8 };
+    const obst = [...document.querySelectorAll<HTMLElement>(".mm, .zc")].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0);
+    const [hx, hy] = cam.toScreen(world.cx[i], world.cy[i]);
+    const hw = world.hex.hexWidth * cam.zoom / 2;
+    const clampY = (y: number) => Math.max(box.t, Math.min(box.b - H, y));
+    const clampX = (x: number) => Math.max(box.l, Math.min(box.r - W, x));
+    const y0 = clampY(hy - Math.min(28, H / 2));
+    const cand: { x: number; y: number; side?: "right" | "left" }[] = [
+      { x: hx + hw + 12, y: y0, side: "right" }, { x: hx - hw - 12 - W, y: y0, side: "left" },
+    ];
+    if (tipSide === "left") cand.reverse();
+    cand.push({ x: clampX(hx - W / 2), y: hy + hw + 12 }, { x: clampX(hx - W / 2), y: hy - hw - 12 - H });
+    const ok = (c: { x: number; y: number }) => c.x >= box.l && c.x + W <= box.r && c.y >= box.t && c.y + H <= box.b
+      && !obst.some((q) => c.x < q.right + 6 && c.x + W > q.left - 6 && c.y < q.bottom + 6 && c.y + H > q.top - 6);
+    const pick = cand.find(ok) ?? { x: clampX(cand[0].x), y: y0, side: cand[0].side };
+    if (pick.side) tipSide = pick.side;
+    tip.style.left = `${Math.round(pick.x)}px`;
+    tip.style.top = `${Math.round(pick.y)}px`;
+  }
+
+  /** Hex tooltip. `i` is the hex; the position is derived from it (not from the cursor). */
+  function showTip(i: number): void {
+    if (i < 0) { hideTip(); return; }
+    if (tipHex !== i) { // new hex: restart the "rest to expand" timer
+      tipSteady = false;
+      clearTimeout(steadyTimer);
+      steadyTimer = window.setTimeout(() => { steadyTimer = 0; tipSteady = true; if (tipHex === i && !tip.hidden) fillTip(i); }, 1200);
+    }
+    tipHex = i;
+    fillTip(i);
+  }
+  /** Re-render the tooltip for the current hex (lens changed, Alt pressed, rest timer fired). */
+  function fillTip(i: number): void {
+    const full = tipAlt || tipSteady;
     const h = world.hex;
     const relief = RELIEF_LABEL[h.relief[i]];
     const terrain = relief ? `${BASE_LABEL[h.base[i]]} ${relief.toLowerCase()}` : BASE_LABEL[h.base[i]];
@@ -469,11 +621,12 @@ async function main(): Promise<void> {
       ? `<div class="tip-lens"><span>${L.label}${lensState.group ? ` (${lensState.group})` : ""}</span><b>${
         L.scale === "categorical" ? (L.categories ?? [])[lensState.values[i] as number] : `${fmtValue(lensState.values[i], L)} ${L.share ? "" : L.unit}`}</b></div>`
       : "";
-    tip.innerHTML = `
-      <div class="tip-title">${m.nameSq} <span class="tip-sr">${m.nameSrLatn}</span></div>${lensRow}
-      <div class="tip-sub">${terrain}${h.forest[i] ? ` · ${t("forest")}` : ""}${h.river[i] ? ` · ${t("river")}` : ""}</div>
+    const popRow = `<tr><td>${t("Population")}</td><td>${fmtPop(st.pop[i])}${resid > 0.5 ? ` <span class="warn" title="${t("Most of this hex's population comes from the municipal remainder (unlocated settlements or ASK estimate), spread by building count")}">≈</span>` : ""}</td></tr>`;
+    const head = `<div class="tip-title">${m.nameSq} <span class="tip-sr">${m.nameSrLatn}</span></div>${lensRow}
+      <div class="tip-sub">${terrain}${h.forest[i] ? ` · ${t("forest")}` : ""}${h.river[i] ? ` · ${t("river")}` : ""}</div>`;
+    tip.innerHTML = full ? `${head}
       <table>
-        <tr><td>${t("Population")}</td><td>${fmtPop(st.pop[i])}${resid > 0.5 ? ` <span class="warn" title="${t("Most of this hex's population comes from the municipal remainder (unlocated settlements or ASK estimate), spread by building count")}">≈</span>` : ""}</td></tr>
+        ${popRow}
         <tr><td>${t("Gold")} <span class="est">${t("estimate")}</span></td><td>${fmtEur(st.gold[i])}${m.goldConfidence === "low" ? ` <span class="warn" title="${t("Low confidence: census counts here are enumerated-only")}">!</span>` : ""}</td></tr>
         ${sec ? `<tr><td>${t("Main gold source")}</td><td>${sec}</td></tr>` : ""}
         ${st.mwNet[i] > 0 ? `<tr><td>${t("Power (net)")}</td><td>${nf(st.mwNet[i], 1)} MW</td></tr>` : ""}
@@ -482,12 +635,26 @@ async function main(): Promise<void> {
         <tr><td>${t("Elevation")}</td><td>${nf(h.elev[i])} m</td></tr>
         <tr><td>${t("Tree / crop / built")}</td><td>${pct(h.lcTree[i])} / ${pct(h.lcCrop[i])} / ${pct(h.lcBuilt[i])}</td></tr>
       </table>
-      <div class="tip-src">${t("ASK Census 2024 · ASK GDP 2024 (gold = modelled estimate) · ERO 2025 · Copernicus DEM · ESA WorldCover 2021 · © OpenStreetMap")}</div>`;
+      <div class="tip-src">${t("ASK Census 2024 · ASK GDP 2024 (gold = modelled estimate) · ERO 2025 · Copernicus DEM · ESA WorldCover 2021 · © OpenStreetMap")}</div>`
+      : `${head}<table>${popRow}</table><div class="tip-hint"><span class="kbd">Alt</span> ${tr("more", "më shumë")}</div>`;
+    tip.classList.toggle("full", full);
     tip.hidden = false;
-    const r = tip.getBoundingClientRect();
-    tip.style.left = `${Math.min(sx + 16, window.innerWidth - r.width - 8)}px`;
-    tip.style.top = `${Math.min(sy + 16, window.innerHeight - r.height - 8)}px`;
+    placeTip(i);
   }
+  const tipRefresh = () => { if (tipHex >= 0 && !tip.hidden) fillTip(tipHex); };
+  // Alt held = full table (released: back to the short one unless the pointer has rested long enough)
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== "Alt" || tipAlt) return;
+    tipAlt = true;
+    if (tipHex >= 0 && !tip.hidden) { e.preventDefault(); tipRefresh(); }
+  });
+  window.addEventListener("keyup", (e) => {
+    if (e.key !== "Alt") return;
+    tipAlt = false;
+    if (tipHex >= 0 && !tip.hidden) { e.preventDefault(); tipRefresh(); }
+  });
+  window.addEventListener("tip-refresh", tipRefresh);
+  window.addEventListener("blur", () => { if (tipAlt) { tipAlt = false; tipRefresh(); } });
 
   // Performance probe used by the automated check: drags the map programmatically for
   // `ms` milliseconds and reports frame render times.
@@ -539,6 +706,13 @@ async function main(): Promise<void> {
     openPlace: (m, hex) => { flyTo(hex, 0.06); showMuni(m, hex); },
   });
   mountLangSwitch();
+  hud = mountHud({
+    world, cam, camCtl, places: [...world.cities.map((c) => ({ m: c.muni, n: c.name, h: c.hex, city: true })),
+      ...world.towns.map((x) => ({ m: x.muni, n: x.name, h: x.hex, city: false }))], freeArea, drawerEl: drawer.el,
+    home: () => camCtl.home(),
+    flyMuni: (m) => { const hx = cityHex(m); if (hx >= 0) flyTo(hx, camCtl.levelZoom(2), !drawer.el.hidden); },
+    flyPlace: (hex) => flyTo(hex, camCtl.levelZoom(3), !drawer.el.hidden),
+  });
   nav = mountNav({
     world, cam, camCtl, drawer, canvas: ovCanvas, wonders, lensIds: lenses.map((l) => l.id),
     currentLens: () => {
@@ -555,8 +729,8 @@ async function main(): Promise<void> {
     setPanel: (p) => {
       quickCard.hide();
       if (!p) { if (["city", "muni", "wonders"].includes(drawer.current)) drawer.close(); return; }
-      if (p.kind === "city") showCity(p.muni, false);
-      else if (p.kind === "muni") showMuni(p.muni, p.hex);
+      if (p.kind === "city") showCity(p.muni, false, false);
+      else if (p.kind === "muni") showMuni(p.muni, p.hex, false);
       else openWondersUI(wonders.all().find((x) => x.qid === p.qid));
     },
     openWonder: (w) => openWondersUI(w),
