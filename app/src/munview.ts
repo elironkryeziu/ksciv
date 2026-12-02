@@ -6,12 +6,13 @@ import type { Lens } from "./lenses";
 import { LANG, nf, t, tr } from "./i18n";
 import { esc, type Drawer } from "./ui";
 import { icon } from "./icons";
+import { stepBarHtml, wireStepBar, type StepInfo } from "./nav";
 
 const BASE = () => ["Grassland", "Plains (cropland)", "Marsh", "Rocky", "Lake"].map((s) => t(s));
 
 export function openMuniView(
   drawer: Drawer, w: World, cv: CityViewData, lenses: Lens[], muniId: number, hex: number,
-  hooks: { openCity: (m: number) => void },
+  hooks: { openCity: (m: number) => void; step?: StepInfo },
 ): void {
   const m = w.munis[muniId];
   const y = cv.munis[muniId];
@@ -54,6 +55,7 @@ export function openMuniView(
 
   const row = (k: string, v: string) => `<tr><td>${k}</td><td>${v}</td></tr>`;
   const html = `
+    ${hooks.step ? stepBarHtml(hooks.step, tr("by population", "sipas popullsisë")) : ""}
     <div class="cv-head">
       <div class="cv-names"><div class="cv-sq">${esc(m.nameSq)}</div><div class="cv-sr">${esc(m.nameSrLatn)} · ${esc(m.nameSr)}</div></div>
       <div class="cv-pop"><div class="cv-pop-n">${nf(m.pop)}${m.askEstimate ? "*" : ""}</div><div class="cv-pop-l">${t("people (2024)")}</div></div>
@@ -108,5 +110,6 @@ export function openMuniView(
     <table class="kv sett">${sett.slice(0, 8).map((s) => `<tr><td>${esc(s.n)}${s.sr ? ` <small>${esc(s.sr)}</small>` : ""}</td><td>${s.p === null ? "–" : nf(s.p)}</td></tr>`).join("")}</table>
     ${m.askEstimate ? `<p class="src">* ${tr("ASK population estimate (low census enumeration).", "Vlerësim i popullsisë nga ASK (numërim i ulët në regjistrim).")}</p>` : ""}`;
   const body = drawer.open("muni", `${esc(m.nameSq)} <small>${tr("Municipality", "Komuna")}</small>`, html);
+  if (hooks.step) wireStepBar(body, hooks.step);
   body.querySelector(".go-city")!.addEventListener("click", () => hooks.openCity(muniId));
 }

@@ -4,6 +4,7 @@ import { DISTRICT_ICON, YIELD_COLOR } from "./cities";
 import { icon, type IconName } from "./icons";
 import { dec, LANG, nf, pickSq, t, tr } from "./i18n";
 import { esc, type Drawer } from "./ui";
+import { stepBarHtml, wireStepBar, type StepInfo } from "./nav";
 
 export interface CityViewData {
   munis: {
@@ -35,7 +36,7 @@ function bars(rows: { label: string; value: number; note?: string }[], fmt: (v: 
 
 const sq = LANG === "sq";
 
-export function openCityView(drawer: Drawer, w: World, cv: CityViewData, muniId: number): void {
+export function openCityView(drawer: Drawer, w: World, cv: CityViewData, muniId: number, step?: StepInfo): void {
   const m = w.munis[muniId];
   const y = cv.munis[muniId];
   const city = w.cities.find((c) => c.muni === muniId)!;
@@ -76,6 +77,7 @@ export function openCityView(drawer: Drawer, w: World, cv: CityViewData, muniId:
   const totalGold = (w.munis.reduce((a, x) => a + x.gold, 0) / 1e6).toFixed(2);
 
   const html = `
+    ${step ? stepBarHtml(step, tr("by population", "sipas popullsisë")) : ""}
     <div class="cv-head">
       <div class="cv-names"><div class="cv-sq">${esc(m.nameSq)}</div><div class="cv-sr">${esc(m.nameSrLatn)} · ${esc(m.nameSr)}</div></div>
       <div class="cv-pop"><div class="cv-pop-n">${n(m.pop)}${m.askEstimate ? "*" : ""}</div><div class="cv-pop-l">${t("people (2024)")}</div></div>
@@ -136,5 +138,6 @@ export function openCityView(drawer: Drawer, w: World, cv: CityViewData, muniId:
       <li>Gold is a modelled estimate (Kosova publishes no municipal GDP). Total for all 38 municipalities = ASK 2024 GDP €${totalGold}bn.</li>
       <li>${m.settlements - m.settlementsLocated} settlement(s) could not be placed on the map.</li>`}
     </ul>`;
-  drawer.open("city", `${esc(m.nameSq)} <small>${t("City View")}</small>`, html);
+  const body = drawer.open("city", `${esc(m.nameSq)} <small>${t("City View")}</small>`, html);
+  if (step) wireStepBar(body, step);
 }

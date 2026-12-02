@@ -33,12 +33,15 @@ export class WonderLayer {
   private list: Wonder[];
   /** position of each cultural wonder among the cultural wonders on its hex (they fan out) */
   private fan = new Map<Wonder, number>();
+  /** hexes holding a city: wonders there are pushed clear of the city sprite and banner */
+  private cityHexes: Set<number>;
   readonly rule: string;
   readonly ruleSq: string;
 
   constructor(w: World, data: { rule: string; ruleSq?: string; wonders: Wonder[] }) {
     this.ruleSq = data.ruleSq ?? data.rule;
     this.w = w;
+    this.cityHexes = new Set(w.cities.map((c) => c.hex));
     this.list = data.wonders;
     this.rule = data.rule;
     const perHex = new Map<number, number>();
@@ -123,10 +126,14 @@ export class WonderLayer {
   private pos(cam: Camera, won: Wonder): [number, number] {
     const w = this.w;
     const [x, y] = cam.toScreen(w.cx[won.hex], w.cy[won.hex]);
-    if (won.kind === "natural") return [x, y];
     const hexCss = w.hex.hexWidth * cam.zoom;
     // several cultural wonders on one hex fan out along its lower edge
+    if (won.kind === "natural" && !this.cityHexes.has(won.hex)) return [x, y];
     const k = this.fan.get(won) ?? 0;
+    if (this.cityHexes.has(won.hex)) {
+      const r = Math.max(7, Math.min(15, hexCss * 0.3));
+      return [x + hexCss * 0.5 + r * 0.8 + 2 - k * (r * 1.7), y + hexCss * 0.45 + r * 0.9 + (k % 2) * r * 0.7];
+    }
     const spread = Math.min(hexCss * 0.16, 22);
     return [x + hexCss * 0.28 - k * spread, y + hexCss * 0.3 + (k % 2) * spread * 0.4];
   }
@@ -135,7 +142,7 @@ export class WonderLayer {
   at(cam: Camera, sx: number, sy: number): Wonder | null {
     const w = this.w;
     const hexCss = w.hex.hexWidth * cam.zoom;
-    const r = Math.max(7, Math.min(15, hexCss * 0.3)) + 3;
+    const r = Math.max(7, Math.min(15, hexCss * 0.3)) + 1;   // only the medallion itself
     for (const won of this.list) {
       if (hexCss < 14 && won.rank > (won.kind === "natural" ? 3 : 4)) continue;
       const [x, y] = this.pos(cam, won);

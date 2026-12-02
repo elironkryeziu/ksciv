@@ -45,6 +45,7 @@ export const ICONS = {
   star: S("M12 1.8l3 6.6 7.2.7-5.4 4.8 1.6 7.1L12 17.3l-6.4 3.7 1.6-7.1-5.4-4.8L9 8.4z"),
   close: LINE("M5.5 5.5l13 13M18.5 5.5l-13 13", 2.6),
   search: `<circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2.4"/>${LINE("M15.2 15.2L20.5 20.5", 2.6)}`,
+  layers: S("M12 2.5l10 5.2-10 5.2L2 7.7zM2 12l2.6-1.3L12 14.4l7.4-3.7L22 12l-10 5.2zM2 16.3l2.6-1.3L12 18.7l7.4-3.7 2.6 1.3-10 5.2z"),
   dot: `<circle cx="12" cy="12" r="4"/>`,
 } as const;
 
